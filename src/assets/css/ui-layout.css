@@ -1,13 +1,160 @@
-/* CentralCorp Safe Responsive Custom UI Layout Layer */
+/* CentralCorp Safe Responsive Custom UI Layout Layer (v2) */
+
+/* Keep window dragbar & controls always clickable above custom layers */
+.dragbar {
+    z-index: 40;
+}
+.frame {
+    z-index: 41;
+}
+
+/* CRITICAL: never let hidden panels' custom pointer-events:auto elements swallow clicks */
+.panel:not(.active) .cc-custom-layer,
+.panel:not(.active) .cc-custom-el,
+.panel:not(.active) .cc-layout-free-el,
+.panel:not(.active) .cc-dropdown-menu {
+    display: none !important;
+    pointer-events: none !important;
+}
+
+/* ---------- Flexible navigation bar positions ---------- */
 .cc-sidebar-right .home-content {
     flex-direction: row-reverse;
 }
+.cc-sidebar-right .sidebar {
+    border-right: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cc-sidebar-right .instance-popover {
+    left: auto;
+    right: calc(100% + 14px);
+    transform: translateY(-50%) translateX(10px);
+}
+.cc-sidebar-right .instance-popover.open {
+    transform: translateY(-50%) translateX(0);
+}
+.cc-sidebar-right .instance-popover::before {
+    left: auto;
+    right: -16px;
+    border-right-color: transparent;
+    border-left-color: var(--border-accent);
+}
 
+.cc-sidebar-top .home-content {
+    flex-direction: column;
+}
+.cc-sidebar-top .sidebar,
+.cc-sidebar-bottom .sidebar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: var(--cc-sidebar-width, 72px);
+    min-height: var(--cc-sidebar-width, 72px);
+    padding: 0 18px;
+    border-right: 0;
+}
+.cc-sidebar-top .sidebar {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cc-sidebar-bottom .home-content {
+    flex-direction: column-reverse;
+}
+.cc-sidebar-bottom .sidebar {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cc-sidebar-top .sidebar-top,
+.cc-sidebar-bottom .sidebar-top,
+.cc-sidebar-top .sidebar-middle,
+.cc-sidebar-bottom .sidebar-middle,
+.cc-sidebar-top .sidebar-bottom,
+.cc-sidebar-bottom .sidebar-bottom {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+.cc-sidebar-top .instance-popover {
+    left: 50%;
+    right: auto;
+    top: calc(100% + 12px);
+    transform: translateX(-50%) translateY(-6px);
+}
+.cc-sidebar-top .instance-popover.open {
+    transform: translateX(-50%) translateY(0);
+}
+.cc-sidebar-top .instance-popover::before {
+    left: 50%;
+    top: -16px;
+    transform: translateX(-50%);
+    border-right-color: transparent;
+    border-bottom-color: var(--border-accent);
+}
+.cc-sidebar-bottom .instance-popover {
+    left: 50%;
+    right: auto;
+    top: auto;
+    bottom: calc(100% + 12px);
+    transform: translateX(-50%) translateY(6px);
+}
+.cc-sidebar-bottom .instance-popover.open {
+    transform: translateX(-50%) translateY(0);
+}
+.cc-sidebar-bottom .instance-popover::before {
+    left: 50%;
+    top: auto;
+    bottom: -16px;
+    transform: translateX(-50%);
+    border-right-color: transparent;
+    border-top-color: var(--border-accent);
+}
+
+/* Completely sidebar-free 100% canvas mode */
+.cc-sidebar-none .sidebar {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    pointer-events: none !important;
+    overflow: visible !important;
+    z-index: 22;
+}
+.cc-sidebar-none .sidebar-top,
+.cc-sidebar-none .sidebar-middle,
+.cc-sidebar-none .sidebar-bottom {
+    pointer-events: none !important;
+}
+.cc-sidebar-none .sidebar button,
+.cc-sidebar-none .sidebar .player-avatar-wrapper,
+.cc-sidebar-none .sidebar .player-role,
+.cc-sidebar-none .sidebar .player-monnaie,
+.cc-sidebar-none .sidebar .instance-selector-wrapper,
+.cc-sidebar-none .sidebar .cc-custom-nav-btn {
+    pointer-events: auto !important;
+}
+.cc-sidebar-none .main-content {
+    width: 100%;
+    height: 100%;
+}
+
+/* Ensure instance popover sits above custom layers */
+.instance-popover {
+    z-index: 55 !important;
+}
+
+/* ---------- Custom element layer ---------- */
 .cc-custom-layer {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    z-index: 15;
+    z-index: 20;
 }
 
 .cc-custom-el {
@@ -18,13 +165,23 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 0.75rem 1rem;
+    padding: 0.55rem 0.85rem;
     border-radius: var(--radius-md, 12px);
     background: var(--bg-card, rgba(18, 20, 28, 0.78));
     border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
     color: var(--text-primary, #f0f0f2);
     backdrop-filter: blur(var(--cc-glass-blur, 14px));
-    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.cc-custom-el-button,
+.cc-custom-el-dropdown {
+    overflow: visible !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 
 .cc-custom-el-divider {
@@ -45,14 +202,24 @@
     border: 0;
     cursor: pointer;
     font: inherit;
+    font-size: 13px;
     font-weight: 700;
+    line-height: 1.15;
     color: #fff;
     background: var(--accent-color, #00bd7a);
     border-radius: var(--radius-md, 10px);
-    padding: 0.65rem 1.25rem;
+    padding: 4px 10px;
     width: 100%;
     height: 100%;
-    transition: transform 0.15s ease, filter 0.15s ease;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
 }
 
 .cc-custom-el-btn:hover {
@@ -60,11 +227,128 @@
     filter: brightness(1.08);
 }
 
+.cc-custom-el-btn.cc-page-link-active {
+    box-shadow: 0 0 0 2px var(--accent-color, #00bd7a);
+}
+
+.cc-svg-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+}
+.cc-svg-ico svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.cc-btn-img-ico {
+    width: 1.25em;
+    height: 1.25em;
+    object-fit: contain;
+    flex-shrink: 0;
+    border-radius: 3px;
+}
+
+/* Override pseudo-element icons cleanly when a system button has custom icon/text */
+#play-btn.cc-has-custom-content::before,
+#settings-btn.cc-has-custom-content::before {
+    content: none !important;
+    display: none !important;
+}
+#play-btn.cc-has-custom-content {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    gap: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+}
+#settings-btn.cc-has-custom-content,
+#instance-selector-btn.cc-has-custom-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 8px;
+}
+#login-btn.cc-has-custom-content,
+#microsoft-login-btn.cc-has-custom-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* Dropdown menu panel */
+.cc-dropdown-menu {
+    position: absolute;
+    min-width: 180px;
+    max-width: 280px;
+    background: rgba(14, 16, 24, 0.96);
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+    border-radius: var(--radius-md, 10px);
+    padding: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    z-index: 50;
+}
+.cc-dropdown-menu.open {
+    display: flex;
+}
+.cc-dropdown-menu.dir-down {
+    top: calc(100% + 6px);
+    left: 0;
+}
+.cc-dropdown-menu.dir-up {
+    bottom: calc(100% + 6px);
+    left: 0;
+}
+.cc-dropdown-menu.dir-left {
+    right: calc(100% + 6px);
+    top: 0;
+}
+.cc-dropdown-menu.dir-right {
+    left: calc(100% + 6px);
+    top: 0;
+}
+.cc-dropdown-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary, #f0f0f2);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 10px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+.cc-dropdown-item:hover {
+    background: var(--accent-color-subtle, rgba(0, 189, 122, 0.18));
+    color: #fff;
+}
+
 .cc-custom-el-img {
     width: 100%;
     height: 100%;
     border-radius: inherit;
     object-fit: cover;
+    display: block;
 }
 
 .cc-custom-el-video,
@@ -96,6 +380,7 @@
     white-space: pre-wrap;
 }
 
+/* Legacy fallback nav buttons (only used for old v1 presets without explicit_nav) */
 .cc-custom-nav-btn {
     width: 42px;
     height: 42px;
@@ -127,20 +412,36 @@
     margin-top: 8px;
 }
 
+/* Static custom pages */
 .cc-static-page-panel {
     position: absolute;
     inset: 0;
     display: none;
     flex-direction: column;
-    padding: 20px;
+    padding: 46px 20px 20px 20px;
     padding-left: calc(var(--cc-sidebar-width, 72px) + 20px);
     overflow-y: auto;
-    z-index: 12;
+    z-index: 25;
 }
 
 .cc-sidebar-right .cc-static-page-panel {
     padding-left: 20px;
     padding-right: calc(var(--cc-sidebar-width, 72px) + 20px);
+}
+
+.cc-sidebar-top .cc-static-page-panel {
+    padding-left: 20px;
+    padding-top: calc(var(--cc-sidebar-width, 72px) + 46px);
+}
+
+.cc-sidebar-bottom .cc-static-page-panel {
+    padding-left: 20px;
+    padding-bottom: calc(var(--cc-sidebar-width, 72px) + 20px);
+}
+
+.cc-sidebar-none .cc-static-page-panel {
+    padding-left: 20px;
+    padding-right: 20px;
 }
 
 .cc-static-page-panel.active {
@@ -208,7 +509,8 @@
 .cc-layout-free-el {
     position: fixed !important;
     box-sizing: border-box !important;
-    z-index: 25;
+    z-index: 22;
+    margin: 0 !important;
 }
 
 @media (max-width: 850px) {
@@ -217,11 +519,18 @@
         padding-right: 10px;
     }
 
+    .cc-sidebar-right .cc-static-page-panel,
+    .cc-sidebar-top .cc-static-page-panel,
+    .cc-sidebar-bottom .cc-static-page-panel,
+    .cc-sidebar-none .cc-static-page-panel {
+        padding-left: 10px;
+    }
+
     .cc-layout-free-el {
         max-width: 96vw;
     }
 
     .cc-custom-el {
-        padding: 0.5rem 0.65rem;
+        padding: 0.45rem 0.65rem;
     }
 }

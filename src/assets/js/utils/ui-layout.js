@@ -1,7 +1,7 @@
 /**
- * Safe runtime renderer for CentralCorp Canva-like UI Builder layouts.
- * Zero innerHTML: all custom pages and elements are constructed with DOM APIs + textContent.
- * Protects essential launcher controls and preserves the exact default layout when mode === 'default'.
+ * Safe runtime renderer for CentralCorp Canva-like UI Builder layouts (v2).
+ * Zero innerHTML: all icons, dropdown menus, custom pages, and elements use DOM APIs + textContent.
+ * Protects essential launcher controls and mirrors the Studio canvas 1:1.
  */
 'use strict';
 
@@ -16,25 +16,58 @@ const FONT_STACKS = {
     'System UI': 'system-ui, -apple-system, sans-serif',
 };
 
-const ICON_EMOJI = {
-    home: '⌂',
-    info: 'i',
-    book: '▤',
-    star: '★',
-    gift: '◈',
-    shield: '⬡',
-    globe: '◎',
-    video: '▶',
-    image: '▣',
-    heart: '♥',
-    trophy: '◆',
-    calendar: '▦',
-    megaphone: '◉',
-    users: '⊕',
-    compass: '◈',
-    sparkles: '✦',
-    'file-text': '≡',
-    link: '↗',
+const SVG_ICONS = {
+    play: { fill: true, els: [['polygon', { points: '6 4 20 12 6 20 6 4' }]] },
+    settings: { els: [['circle', { cx: 12, cy: 12, r: 3 }], ['path', { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z' }]] },
+    layers: { els: [['polygon', { points: '12 2 2 7 12 12 22 7 12 2' }], ['polyline', { points: '2 17 12 22 22 17' }], ['polyline', { points: '2 12 12 17 22 12' }]] },
+    user: { els: [['circle', { cx: 12, cy: 8, r: 4 }], ['path', { d: 'M4 20c0-4 3.6-7 8-7s8 3 8 7' }]] },
+    login: { els: [['path', { d: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4' }], ['polyline', { points: '10 17 15 12 10 7' }], ['line', { x1: 15, y1: 12, x2: 3, y2: 12 }]] },
+    microsoft: { rawColor: true, els: [['rect', { x: 2, y: 2, width: 9.5, height: 9.5, fill: '#f25022' }], ['rect', { x: 12.5, y: 2, width: 9.5, height: 9.5, fill: '#7fba00' }], ['rect', { x: 2, y: 12.5, width: 9.5, height: 9.5, fill: '#00a4ef' }], ['rect', { x: 12.5, y: 12.5, width: 9.5, height: 9.5, fill: '#ffb900' }]] },
+    home: { els: [['path', { d: 'M3 10.5 12 3l9 7.5' }], ['path', { d: 'M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5' }]] },
+    info: { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['line', { x1: 12, y1: 16, x2: 12, y2: 12 }], ['circle', { cx: 12, cy: 8, r: 0.8, fill: 'currentColor' }]] },
+    book: { els: [['path', { d: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20' }], ['path', { d: 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z' }]] },
+    star: { els: [['polygon', { points: '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2' }]] },
+    gift: { els: [['rect', { x: 3, y: 8, width: 18, height: 4, rx: 1 }], ['path', { d: 'M12 8v13' }], ['path', { d: 'M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7' }], ['path', { d: 'M7.5 8a2.5 2.5 0 1 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5' }]] },
+    shield: { els: [['path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }]] },
+    globe: { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['line', { x1: 2, y1: 12, x2: 22, y2: 12 }], ['path', { d: 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' }]] },
+    video: { els: [['rect', { x: 2, y: 6, width: 15, height: 12, rx: 2 }], ['polygon', { points: '23 7 17 12 23 17 23 7' }]] },
+    image: { els: [['rect', { x: 3, y: 3, width: 18, height: 18, rx: 2 }], ['circle', { cx: 8.5, cy: 8.5, r: 1.5 }], ['polyline', { points: '21 15 16 10 5 21' }]] },
+    heart: { els: [['path', { d: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z' }]] },
+    trophy: { els: [['path', { d: 'M6 9H4a2 2 0 0 1-2-2V5h4' }], ['path', { d: 'M18 9h2a2 2 0 0 0 2-2V5h-4' }], ['path', { d: 'M12 17v4' }], ['path', { d: 'M8 21h8' }], ['path', { d: 'M6 4h12v6a6 6 0 0 1-12 0V4z' }]] },
+    calendar: { els: [['rect', { x: 3, y: 4, width: 18, height: 18, rx: 2 }], ['line', { x1: 16, y1: 2, x2: 16, y2: 6 }], ['line', { x1: 8, y1: 2, x2: 8, y2: 6 }], ['line', { x1: 3, y1: 10, x2: 21, y2: 10 }]] },
+    megaphone: { els: [['path', { d: 'm3 11 18-5v12L3 14v-3z' }], ['path', { d: 'M11.6 16.8a3 3 0 1 1-5.8-1.6' }]] },
+    users: { els: [['path', { d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' }], ['circle', { cx: 9, cy: 7, r: 4 }], ['path', { d: 'M22 21v-2a4 4 0 0 0-3-3.87' }], ['path', { d: 'M16 3.13a4 4 0 0 1 0 7.75' }]] },
+    compass: { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['polygon', { points: '16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76' }]] },
+    sparkles: { els: [['path', { d: 'm12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z' }]] },
+    'file-text': { els: [['path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }], ['polyline', { points: '14 2 14 8 20 8' }], ['line', { x1: 8, y1: 13, x2: 16, y2: 13 }], ['line', { x1: 8, y1: 17, x2: 14, y2: 17 }]] },
+    link: { els: [['path', { d: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71' }], ['path', { d: 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71' }]] },
+    menu: { els: [['line', { x1: 3, y1: 6, x2: 21, y2: 6 }], ['line', { x1: 3, y1: 12, x2: 21, y2: 12 }], ['line', { x1: 3, y1: 18, x2: 21, y2: 18 }]] },
+    'chevron-down': { els: [['polyline', { points: '6 9 12 15 18 9' }]] },
+    discord: { fill: true, els: [['path', { d: 'M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z' }]] },
+    'shopping-cart': { els: [['circle', { cx: 9, cy: 21, r: 1 }], ['circle', { cx: 20, cy: 21, r: 1 }], ['path', { d: 'M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6' }]] },
+    wallet: { els: [['path', { d: 'M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z' }], ['path', { d: 'M16 14h2' }], ['path', { d: 'M2 10h20' }]] },
+    map: { els: [['polygon', { points: '1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6' }], ['line', { x1: 8, y1: 2, x2: 8, y2: 18 }], ['line', { x1: 16, y1: 6, x2: 16, y2: 22 }]] },
+    'help-circle': { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['path', { d: 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3' }], ['circle', { cx: 12, cy: 17, r: 0.8, fill: 'currentColor' }]] },
+    download: { els: [['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }], ['polyline', { points: '7 10 12 15 17 10' }], ['line', { x1: 12, y1: 15, x2: 12, y2: 3 }]] },
+    'external-link': { els: [['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }], ['polyline', { points: '15 3 21 3 21 9' }], ['line', { x1: 10, y1: 14, x2: 21, y2: 3 }]] },
+    sword: { els: [['polyline', { points: '14.5 17.5 3 6 3 3 6 3 17.5 14.5' }], ['line', { x1: 13, y1: 19, x2: 19, y2: 13 }], ['line', { x1: 16, y1: 16, x2: 20, y2: 20 }], ['line', { x1: 19, y1: 21, x2: 21, y2: 19 }]] },
+    pickaxe: { els: [['path', { d: 'M14 4l6 6' }], ['path', { d: 'M3 21l9-9' }], ['path', { d: 'M12.5 5.5C15 3 19 3 21 5c-2 2-2 6-4.5 8.5' }], ['path', { d: 'M15 3l6 6' }]] },
+    crown: { els: [['polygon', { points: '2 18 4 7 9 12 12 5 15 12 20 7 22 18 2 18' }]] },
+    bell: { els: [['path', { d: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9' }], ['path', { d: 'M13.73 21a2 2 0 0 1-3.46 0' }]] },
+    lock: { els: [['rect', { x: 3, y: 11, width: 18, height: 11, rx: 2 }], ['path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' }]] },
+    mail: { els: [['rect', { x: 2, y: 4, width: 20, height: 16, rx: 2 }], ['polyline', { points: '22 6 12 13 2 6' }]] },
+    terminal: { els: [['polyline', { points: '4 17 10 11 4 5' }], ['line', { x1: 12, y1: 19, x2: 20, y2: 19 }]] },
+    folder: { els: [['path', { d: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' }]] },
+    refresh: { els: [['polyline', { points: '23 4 23 10 17 10' }], ['polyline', { points: '1 20 1 14 7 14' }], ['path', { d: 'M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15' }]] },
+};
+
+const DEFAULT_SYSTEM_ICONS = {
+    instance_selector: 'layers',
+    play_button: 'play',
+    settings_button: 'settings',
+    login_header: 'user',
+    login_button: 'login',
+    login_microsoft_section: 'microsoft',
 };
 
 const SHADOW_MAP = {
@@ -74,6 +107,8 @@ const NON_HIDEABLE_IDS = new Set([
     'login_microsoft_section',
 ]);
 
+let dropdownDismissBound = false;
+
 export function safeHttpUrl(raw) {
     if (typeof raw !== 'string') return '';
     const trimmed = raw.trim();
@@ -110,24 +145,92 @@ export function extractYouTubeId(raw) {
     }
 }
 
+function createSvgIcon(iconName, sizePx = 18) {
+    const spec = SVG_ICONS[iconName];
+    if (!spec) return null;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    if (spec.rawColor) {
+        svg.setAttribute('fill', 'none');
+    } else if (spec.fill) {
+        svg.setAttribute('fill', 'currentColor');
+        svg.setAttribute('stroke', 'none');
+    } else {
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+    }
+    for (const [tag, attrs] of spec.els) {
+        const child = document.createElementNS(NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+            child.setAttribute(k, String(v));
+        }
+        svg.appendChild(child);
+    }
+    const wrap = document.createElement('span');
+    wrap.className = 'cc-svg-ico';
+    wrap.style.width = `${sizePx}px`;
+    wrap.style.height = `${sizePx}px`;
+    wrap.appendChild(svg);
+    return wrap;
+}
+
+function appendIconNode(container, iconName, iconUrl, sizePx = 18) {
+    const safeIconUrl = safeHttpUrl(iconUrl || '');
+    if (safeIconUrl) {
+        const img = document.createElement('img');
+        img.src = safeIconUrl;
+        img.alt = '';
+        img.className = 'cc-btn-img-ico';
+        img.style.width = `${sizePx}px`;
+        img.style.height = `${sizePx}px`;
+        container.appendChild(img);
+        return true;
+    }
+    if (iconName && iconName !== 'none') {
+        const svg = createSvgIcon(iconName, sizePx);
+        if (svg) {
+            container.appendChild(svg);
+            return true;
+        }
+    }
+    return false;
+}
+
 function clamp(val, min, max) {
     const num = Number(val);
     if (!Number.isFinite(num)) return min;
     return Math.max(min, Math.min(max, num));
 }
 
-function applySafeStyle(node, style = {}, theme = {}) {
+function applySafeStyle(node, style = {}, theme = {}, skipBoxChrome = false) {
     if (!node || !style) return;
-    if (style.bg) node.style.background = style.bg;
+    if (!skipBoxChrome) {
+        if (style.bg) node.style.background = style.bg;
+        if (style.border_color) node.style.borderColor = style.border_color;
+        if (Number(style.border_width) > 0) {
+            node.style.borderWidth = `${clamp(style.border_width, 0, 12)}px`;
+            node.style.borderStyle = 'solid';
+        }
+        if (style.radius !== null && style.radius !== undefined) {
+            node.style.borderRadius = `${clamp(style.radius, 0, 64)}px`;
+        }
+        if (style.padding !== null && style.padding !== undefined) {
+            node.style.padding = `${clamp(style.padding, 0, 64)}px`;
+        }
+        const blur = style.blur !== null && style.blur !== undefined ? style.blur : theme.glass_blur;
+        if (blur !== null && blur !== undefined) {
+            node.style.backdropFilter = `blur(${clamp(blur, 0, 32)}px)`;
+        }
+        if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) {
+            node.style.boxShadow = SHADOW_MAP[style.shadow];
+        }
+    }
     if (style.color) node.style.color = style.color;
-    if (style.border_color) node.style.borderColor = style.border_color;
-    if (Number(style.border_width) > 0) {
-        node.style.borderWidth = `${clamp(style.border_width, 0, 12)}px`;
-        node.style.borderStyle = 'solid';
-    }
-    if (style.radius !== null && style.radius !== undefined) {
-        node.style.borderRadius = `${clamp(style.radius, 0, 64)}px`;
-    }
     if (style.font_family && FONT_STACKS[style.font_family]) {
         node.style.fontFamily = FONT_STACKS[style.font_family];
     }
@@ -137,16 +240,6 @@ function applySafeStyle(node, style = {}, theme = {}) {
     if (style.font_weight) node.style.fontWeight = String(style.font_weight);
     if (style.opacity !== null && style.opacity !== undefined) {
         node.style.opacity = String(clamp(style.opacity, 0.1, 1));
-    }
-    if (style.padding !== null && style.padding !== undefined) {
-        node.style.padding = `${clamp(style.padding, 0, 64)}px`;
-    }
-    const blur = style.blur !== null && style.blur !== undefined ? style.blur : theme.glass_blur;
-    if (blur !== null && blur !== undefined) {
-        node.style.backdropFilter = `blur(${clamp(blur, 0, 32)}px)`;
-    }
-    if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) {
-        node.style.boxShadow = SHADOW_MAP[style.shadow];
     }
 }
 
@@ -176,25 +269,119 @@ function applyTheme(theme = {}) {
     if (theme.text_secondary) root.style.setProperty('--text-secondary', theme.text_secondary);
     if (theme.border_radius !== undefined) root.style.setProperty('--radius-md', `${clamp(theme.border_radius, 0, 48)}px`);
     if (theme.glass_blur !== undefined) root.style.setProperty('--cc-glass-blur', `${clamp(theme.glass_blur, 0, 32)}px`);
-    if (theme.sidebar_width !== undefined) root.style.setProperty('--cc-sidebar-width', `${clamp(theme.sidebar_width, 56, 120)}px`);
+    if (theme.sidebar_width !== undefined) root.style.setProperty('--cc-sidebar-width', `${clamp(theme.sidebar_width, 48, 140)}px`);
     if (theme.font_family && FONT_STACKS[theme.font_family]) {
         document.body.style.fontFamily = FONT_STACKS[theme.font_family];
     }
 
+    const pos = ['left', 'right', 'top', 'bottom', 'none'].includes(theme.sidebar_position)
+        ? theme.sidebar_position
+        : 'left';
+    document.body.classList.remove('cc-sidebar-right', 'cc-sidebar-top', 'cc-sidebar-bottom', 'cc-sidebar-none');
+    if (pos !== 'left') {
+        document.body.classList.add(`cc-sidebar-${pos}`);
+    }
+
     const sidebar = document.querySelector('.sidebar');
     if (sidebar) {
-        if (theme.sidebar_width) sidebar.style.width = `${clamp(theme.sidebar_width, 56, 120)}px`;
-        if (theme.sidebar_bg) sidebar.style.background = theme.sidebar_bg;
+        if (pos === 'left' || pos === 'right') {
+            const w = clamp(theme.sidebar_width ?? 72, 48, 140);
+            sidebar.style.width = `${w}px`;
+            sidebar.style.minWidth = `${w}px`;
+            sidebar.style.height = '100%';
+            if (theme.sidebar_bg) sidebar.style.background = theme.sidebar_bg;
+        } else if (pos === 'top' || pos === 'bottom') {
+            const h = clamp(theme.sidebar_width ?? 72, 48, 92);
+            sidebar.style.width = '100%';
+            sidebar.style.minWidth = '0';
+            sidebar.style.height = `${h}px`;
+            if (theme.sidebar_bg) sidebar.style.background = theme.sidebar_bg;
+        } else {
+            sidebar.style.width = '0';
+            sidebar.style.minWidth = '0';
+            sidebar.style.background = 'transparent';
+        }
     }
-
-    document.body.classList.toggle('cc-sidebar-right', theme.sidebar_position === 'right');
 
     const bgUrl = safeHttpUrl(theme.bg_image || '');
+    const bgColor = theme.bg_color || '#0e1015';
+    const opacity = clamp(theme.bg_overlay_opacity ?? 0.4, 0, 0.95);
     if (bgUrl) {
-        const opacity = clamp(theme.bg_overlay_opacity ?? 0.4, 0, 0.95);
-        document.body.style.background = `linear-gradient(rgba(0,0,0,${opacity}), rgba(0,0,0,${opacity})), url("${bgUrl}") #0e1015 no-repeat center center fixed`;
+        document.body.style.backgroundColor = bgColor;
+        document.body.style.backgroundImage = `linear-gradient(rgba(0,0,0,${opacity}), rgba(0,0,0,${opacity})), url("${bgUrl}")`;
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundPosition = 'center center';
         document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundAttachment = 'fixed';
+    } else if (theme.bg_color && theme.bg_color.toLowerCase() !== '#0e1015') {
+        document.body.style.backgroundColor = bgColor;
+        document.body.style.backgroundImage = `linear-gradient(rgba(0,0,0,${opacity * 0.6}), rgba(0,0,0,${opacity * 0.6}))`;
     }
+}
+
+function resolveButtonDisplay(item, fallbackText = '') {
+    const c = item.content || {};
+    const defaultIcon = DEFAULT_SYSTEM_ICONS[item.id] || '';
+    const iconName = c.icon === 'none' ? '' : (c.icon || defaultIcon);
+    const iconUrl = safeHttpUrl(c.icon_url || '');
+    const hasAnyIcon = Boolean(iconUrl || iconName);
+    const mode = c.icon_mode && c.icon_mode !== 'default'
+        ? c.icon_mode
+        : (item.id === 'login_button' ? 'text'
+            : (item.id === 'login_microsoft_section' ? 'both'
+                : (item.type === 'system' && !item.text ? 'icon'
+                    : (hasAnyIcon ? (item.text && (item.layout?.w ?? 0) >= 7 ? 'both' : 'icon') : 'text'))));
+
+    const showIcon = (mode === 'icon' || mode === 'both') && hasAnyIcon;
+    const showText = mode === 'text' || mode === 'both' || !showIcon;
+    const text = item.text || fallbackText || item.label || '';
+    return { iconName, iconUrl, showIcon, showText, text };
+}
+
+function populateButtonNode(btn, item, fallbackText = '', includeChevron = false) {
+    const s = item.style || {};
+    const iconPx = s.font_size ? Math.round(clamp(s.font_size, 10, 48) * 1.15) : 19;
+    const { iconName, iconUrl, showIcon, showText, text } = resolveButtonDisplay(item, fallbackText);
+
+    btn.textContent = '';
+    if (showIcon) {
+        appendIconNode(btn, iconName, iconUrl, iconPx);
+    }
+    if (showText && text) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        btn.appendChild(span);
+    }
+    if (includeChevron) {
+        const chev = createSvgIcon('chevron-down', 14);
+        if (chev) {
+            chev.style.opacity = '0.82';
+            btn.appendChild(chev);
+        }
+    }
+    if (text) btn.title = text;
+}
+
+function executeAction(actionType, actionTarget, handlers) {
+    if (actionType === 'home') {
+        handlers.openPage('home');
+    } else if (actionType === 'page' && actionTarget) {
+        handlers.openPage(actionTarget);
+    } else if (actionType === 'url') {
+        const target = safeHttpUrl(actionTarget || '');
+        if (target && handlers.openExternalUrl) {
+            handlers.openExternalUrl(target);
+        }
+    }
+}
+
+function resolveDropdownDirection(item) {
+    const dir = item.content?.menu_dir || 'auto';
+    if (dir !== 'auto') return dir;
+    const l = item.layout || {};
+    if (Number(l.x) > 65) return 'left';
+    if (Number(l.y) > 68) return 'up';
+    return 'down';
 }
 
 function buildCustomElementNode(item, theme, handlers) {
@@ -205,10 +392,10 @@ function buildCustomElementNode(item, theme, handlers) {
     const l = item.layout || {};
     if (l.mode === 'free') {
         node.style.position = 'absolute';
-        node.style.left = `${clamp(l.x, 0, 95)}%`;
-        node.style.top = `${clamp(l.y, 0, 95)}%`;
-        node.style.width = `${clamp(l.w, 5, 100)}%`;
-        node.style.height = `${clamp(l.h, 3, 100)}%`;
+        node.style.left = `${clamp(l.x, 0, 97.5)}%`;
+        node.style.top = `${clamp(l.y, 0, 97.0)}%`;
+        node.style.width = `${clamp(l.w, 2.5, 100)}%`;
+        node.style.height = `${clamp(l.h, 3.0, 100)}%`;
         node.style.zIndex = String(clamp(l.z || 10, 1, 100));
     }
 
@@ -217,7 +404,8 @@ function buildCustomElementNode(item, theme, handlers) {
         node.style.alignItems = l.align === 'left' ? 'flex-start' : l.align === 'right' ? 'flex-end' : 'center';
     }
 
-    applySafeStyle(node, item.style || {}, theme);
+    const isBtnLike = item.type === 'button' || item.type === 'dropdown';
+    applySafeStyle(node, item.style || {}, theme, isBtnLike);
 
     const content = item.content || {};
 
@@ -283,32 +471,64 @@ function buildCustomElementNode(item, theme, handlers) {
             node.appendChild(video);
         }
     } else if (item.type === 'button') {
-        node.style.padding = '0';
-        node.style.background = 'transparent';
-        node.style.border = '0';
-        node.style.backdropFilter = 'none';
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'cc-custom-el-btn';
-        btn.textContent = item.text || item.label || 'Ouvrir';
-        if (item.style?.bg) btn.style.background = item.style.bg;
-        if (item.style?.color) btn.style.color = item.style.color;
-        if (item.style?.radius !== null && item.style?.radius !== undefined) {
-            btn.style.borderRadius = `${clamp(item.style.radius, 0, 64)}px`;
+        if (content.action_type === 'page' && content.action_target) {
+            btn.dataset.ccPageTarget = content.action_target;
         }
-        btn.addEventListener('click', () => {
-            if (content.action_type === 'home') {
-                handlers.openPage('home');
-            } else if (content.action_type === 'page' && content.action_target) {
-                handlers.openPage(content.action_target);
-            } else if (content.action_type === 'url') {
-                const target = safeHttpUrl(content.action_target || '');
-                if (target && handlers.openExternalUrl) {
-                    handlers.openExternalUrl(target);
-                }
+        applySafeStyle(btn, item.style || {}, theme, false);
+        populateButtonNode(btn, item, item.label || 'Ouvrir', false);
+        btn.addEventListener('click', () => executeAction(content.action_type, content.action_target, handlers));
+        node.appendChild(btn);
+    } else if (item.type === 'dropdown') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cc-custom-el-btn';
+        btn.setAttribute('aria-haspopup', 'menu');
+        btn.setAttribute('aria-expanded', 'false');
+        applySafeStyle(btn, item.style || {}, theme, false);
+        populateButtonNode(btn, item, item.label || 'Menu', true);
+
+        const dir = resolveDropdownDirection(item);
+        const menu = document.createElement('div');
+        menu.className = `cc-dropdown-menu dir-${dir}`;
+        menu.setAttribute('role', 'menu');
+
+        const menuItems = Array.isArray(content.menu_items) ? content.menu_items : [];
+        menuItems.forEach((mi) => {
+            if (!mi || typeof mi !== 'object') return;
+            const entry = document.createElement('button');
+            entry.type = 'button';
+            entry.className = 'cc-dropdown-item';
+            entry.setAttribute('role', 'menuitem');
+            appendIconNode(entry, mi.icon, mi.icon_url, 15);
+            const span = document.createElement('span');
+            span.textContent = mi.label || 'Lien';
+            entry.appendChild(span);
+            entry.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                menu.classList.remove('open');
+                btn.setAttribute('aria-expanded', 'false');
+                executeAction(mi.action_type, mi.action_target, handlers);
+            });
+            menu.appendChild(entry);
+        });
+
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const isOpen = menu.classList.contains('open');
+            document.querySelectorAll('.cc-dropdown-menu.open').forEach((m) => m.classList.remove('open'));
+            if (!isOpen && menuItems.length > 0) {
+                menu.classList.add('open');
+                btn.setAttribute('aria-expanded', 'true');
+            } else {
+                btn.setAttribute('aria-expanded', 'false');
             }
         });
+
         node.appendChild(btn);
+        node.appendChild(menu);
     } else if (item.type === 'divider') {
         const line = document.createElement('div');
         line.className = 'cc-custom-el-divider-line';
@@ -317,6 +537,54 @@ function buildCustomElementNode(item, theme, handlers) {
     }
 
     return node;
+}
+
+function applySystemButtonCustomization(target, item) {
+    const c = item.content || {};
+    const hasCustomIcon = Boolean((c.icon && c.icon !== DEFAULT_SYSTEM_ICONS[item.id]) || safeHttpUrl(c.icon_url || ''));
+    const hasCustomMode = c.icon_mode && c.icon_mode !== 'default';
+    const hasCustomText = Boolean(item.text);
+
+    if (!hasCustomIcon && !hasCustomMode && !hasCustomText) {
+        return;
+    }
+
+    if (item.id === 'play_button' || item.id === 'settings_button') {
+        target.classList.add('cc-has-custom-content');
+        populateButtonNode(target, item, item.id === 'play_button' ? 'Jouer' : 'Paramètres', false);
+    } else if (item.id === 'instance_selector') {
+        const btn = target.querySelector('#instance-selector-btn');
+        if (!btn) return;
+        const corner = btn.querySelector('.instance-selector-corner');
+        btn.classList.add('cc-has-custom-content');
+        populateButtonNode(btn, item, 'Instances', false);
+        if (corner) btn.appendChild(corner);
+    } else if (item.id === 'login_button') {
+        target.classList.add('cc-has-custom-content');
+        populateButtonNode(target, item, 'Connexion', false);
+    } else if (item.id === 'login_header') {
+        const titleEl = target.querySelector('#login-title');
+        if (titleEl && item.text) titleEl.textContent = item.text;
+        const iconEl = target.querySelector('#login-header-icon');
+        if (iconEl && (hasCustomIcon || hasCustomMode)) {
+            const { iconName, iconUrl, showIcon } = resolveButtonDisplay(item, '');
+            if (!showIcon) {
+                iconEl.style.display = 'none';
+            } else {
+                const holder = document.createElement('span');
+                holder.className = 'cc-svg-ico';
+                if (appendIconNode(holder, iconName, iconUrl, 48)) {
+                    iconEl.replaceWith(holder);
+                }
+            }
+        }
+    } else if (item.id === 'login_microsoft_section') {
+        const msBtn = target.querySelector('#microsoft-login-btn');
+        if (msBtn) {
+            msBtn.classList.add('cc-has-custom-content');
+            populateButtonNode(msBtn, item, 'Microsoft', false);
+        }
+    }
 }
 
 function applySystemElements(items, selectorMap, theme, customLayerHost, handlers) {
@@ -337,46 +605,57 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
         const target = document.querySelector(selector);
         if (!target) return;
 
-        // Protect non-hideable controls
         if (NON_HIDEABLE_IDS.has(item.id) || item.visible !== false) {
             target.style.removeProperty('display');
         } else if (item.hideable) {
             target.style.display = 'none';
         }
 
-        // Custom text overrides for buttons/headers
-        if (item.text) {
-            if (item.id === 'play_button' || item.id === 'login_button') {
-                target.textContent = item.text;
-            } else if (item.id === 'login_header') {
-                const titleEl = target.querySelector('#login-title');
-                if (titleEl) titleEl.textContent = item.text;
-            } else if (item.id === 'login_microsoft_section') {
-                const msText = target.querySelector('#microsoft-login-text');
-                if (msText) msText.textContent = item.text;
-            } else if (item.id === 'settings_button') {
-                target.title = item.text;
-            }
-        }
+        applySystemButtonCustomization(target, item);
+        applySafeStyle(target, item.style || {}, theme, false);
 
-        applySafeStyle(target, item.style || {}, theme);
-
-        // Only move system element out of normal layout if explicitly switched to free mode
         const l = item.layout || {};
         if (l.mode === 'free') {
+            // Reparent out of ancestors with backdrop-filter (they trap position:fixed!)
+            const sidebarAncestor = target.closest('.sidebar');
+            const homeContent = document.querySelector('.panel.home .home-content');
+            if (sidebarAncestor && homeContent) {
+                homeContent.appendChild(target);
+            }
+            const loginCardAncestor = target.closest('.login-card-main');
+            const loginContent = document.querySelector('.panel.login .login-content');
+            if (loginCardAncestor && loginContent) {
+                loginContent.appendChild(target);
+            }
             target.classList.add('cc-layout-free-el');
-            target.style.left = `${clamp(l.x, 0, 95)}%`;
-            target.style.top = `${clamp(l.y, 0, 95)}%`;
-            target.style.width = `${clamp(l.w, 5, 100)}%`;
-            target.style.height = `${clamp(l.h, 3, 100)}%`;
-            target.style.zIndex = String(clamp(l.z || 20, 1, 100));
+            target.style.left = `${clamp(l.x, 0, 97.5)}%`;
+            target.style.top = `${clamp(l.y, 0, 97.0)}%`;
+            target.style.width = `${clamp(l.w, 2.5, 100)}%`;
+            target.style.height = `${clamp(l.h, 3.0, 100)}%`;
+            target.style.zIndex = String(clamp(l.z || 22, 1, 100));
         } else {
             target.classList.remove('cc-layout-free-el');
         }
     });
 }
 
-function buildCustomPages(customPages, theme, handlers) {
+function collectReferencedPageIds(homeElements) {
+    const refs = new Set();
+    if (!Array.isArray(homeElements)) return refs;
+    homeElements.forEach((item) => {
+        const c = item?.content || {};
+        if (item?.type === 'button' && c.action_type === 'page' && c.action_target) {
+            refs.add(c.action_target);
+        } else if (item?.type === 'dropdown' && Array.isArray(c.menu_items)) {
+            c.menu_items.forEach((mi) => {
+                if (mi?.action_type === 'page' && mi.action_target) refs.add(mi.action_target);
+            });
+        }
+    });
+    return refs;
+}
+
+function buildCustomPages(customPages, theme, handlers, explicitNav, homeElements) {
     document.querySelectorAll('.cc-static-page-panel, .cc-custom-nav-group').forEach((n) => n.remove());
 
     if (!Array.isArray(customPages) || customPages.length === 0) return;
@@ -385,23 +664,26 @@ function buildCustomPages(customPages, theme, handlers) {
     const panelsHost = document.querySelector('.panels');
     if (!panelsHost) return;
 
+    const referencedPages = collectReferencedPageIds(homeElements);
+    const shouldAddLegacyButtons = !explicitNav && theme.sidebar_position !== 'none';
     const navGroup = document.createElement('div');
     navGroup.className = 'cc-custom-nav-group';
 
     customPages.forEach((page) => {
         if (!page || !page.id) return;
 
-        // Sidebar button
-        const navBtn = document.createElement('button');
-        navBtn.type = 'button';
-        navBtn.className = 'cc-custom-nav-btn';
-        navBtn.title = page.title || 'Page';
-        navBtn.dataset.ccPageId = page.id;
-        navBtn.textContent = ICON_EMOJI[page.icon] || '≡';
-        navBtn.addEventListener('click', () => handlers.openPage(page.id));
-        navGroup.appendChild(navBtn);
+        // Only auto-inject legacy sidebar buttons for old v1 presets with no explicit_nav flag
+        if (shouldAddLegacyButtons && !referencedPages.has(page.id)) {
+            const navBtn = document.createElement('button');
+            navBtn.type = 'button';
+            navBtn.className = 'cc-custom-nav-btn';
+            navBtn.title = page.title || 'Page';
+            navBtn.dataset.ccPageId = page.id;
+            appendIconNode(navBtn, page.icon || 'file-text', '', 18);
+            navBtn.addEventListener('click', () => handlers.openPage(page.id));
+            navGroup.appendChild(navBtn);
+        }
 
-        // Static page panel
         const panel = document.createElement('section');
         panel.className = 'cc-static-page-panel';
         panel.dataset.ccPageId = page.id;
@@ -441,7 +723,7 @@ function buildCustomPages(customPages, theme, handlers) {
         panelsHost.appendChild(panel);
     });
 
-    if (sidebarMiddle) {
+    if (sidebarMiddle && navGroup.children.length > 0) {
         sidebarMiddle.appendChild(navGroup);
     }
 }
@@ -453,14 +735,31 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
     const theme = layout.theme || {};
     applyTheme(theme);
 
+    if (!dropdownDismissBound) {
+        dropdownDismissBound = true;
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.cc-dropdown-menu.open').forEach((m) => m.classList.remove('open'));
+            document.querySelectorAll('.cc-custom-el-dropdown [aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.cc-dropdown-menu.open').forEach((m) => m.classList.remove('open'));
+            }
+        });
+    }
+
     const openPage = (pageId) => {
         const homePanel = document.querySelector('.panel.home');
         const customPanels = document.querySelectorAll('.cc-static-page-panel');
         const navBtns = document.querySelectorAll('.cc-custom-nav-btn');
+        const pageTargets = document.querySelectorAll('[data-cc-page-target]');
+
+        document.querySelectorAll('.cc-dropdown-menu.open').forEach((m) => m.classList.remove('open'));
 
         if (pageId === 'home') {
             customPanels.forEach((p) => p.classList.remove('active'));
             navBtns.forEach((b) => b.classList.remove('active'));
+            pageTargets.forEach((b) => b.classList.remove('cc-page-link-active'));
             if (homePanel) homePanel.classList.add('active');
             return;
         }
@@ -472,6 +771,7 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
             if (match) found = true;
         });
         navBtns.forEach((b) => b.classList.toggle('active', b.dataset.ccPageId === pageId));
+        pageTargets.forEach((b) => b.classList.toggle('cc-page-link-active', b.dataset.ccPageTarget === pageId));
         if (found && homePanel) {
             homePanel.classList.remove('active');
         }
@@ -479,7 +779,6 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
 
     const handlers = { openExternalUrl, openPage };
 
-    // Remove previous custom overlay layers before re-applying
     document.querySelectorAll('.cc-custom-layer').forEach((n) => n.remove());
 
     const homeHost = document.querySelector('.panel.home .home-content');
@@ -500,5 +799,5 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
 
     applySystemElements(layout.elements?.home, HOME_SELECTOR_MAP, theme, homeLayer, handlers);
     applySystemElements(layout.elements?.login, LOGIN_SELECTOR_MAP, theme, loginLayer, handlers);
-    buildCustomPages(layout.custom_pages, theme, handlers);
+    buildCustomPages(layout.custom_pages, theme, handlers, Boolean(layout.explicit_nav), layout.elements?.home);
 }

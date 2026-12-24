@@ -7,6 +7,7 @@ pub const MAX_ELEMENTS_PER_PAGE: usize = 40;
 pub const MAX_TEXT_LENGTH: usize = 4000;
 pub const MAX_LABEL_LENGTH: usize = 120;
 pub const MAX_URL_LENGTH: usize = 1000;
+pub const MAX_MENU_ITEMS: usize = 15;
 
 const ALLOWED_FONTS: &[&str] = &[
     "Poppins",
@@ -19,7 +20,16 @@ const ALLOWED_FONTS: &[&str] = &[
     "System UI",
 ];
 
+const ALLOWED_SIDEBAR_POSITIONS: &[&str] = &["left", "right", "top", "bottom", "none"];
+
 const ALLOWED_ICONS: &[&str] = &[
+    "none",
+    "play",
+    "settings",
+    "layers",
+    "user",
+    "login",
+    "microsoft",
     "home",
     "info",
     "book",
@@ -38,9 +48,29 @@ const ALLOWED_ICONS: &[&str] = &[
     "sparkles",
     "file-text",
     "link",
+    "menu",
+    "chevron-down",
+    "discord",
+    "shopping-cart",
+    "wallet",
+    "map",
+    "help-circle",
+    "download",
+    "external-link",
+    "sword",
+    "pickaxe",
+    "crown",
+    "bell",
+    "lock",
+    "mail",
+    "terminal",
+    "folder",
+    "refresh",
 ];
 
-const ALLOWED_CUSTOM_TYPES: &[&str] = &["text", "image", "video", "button", "card", "divider"];
+const ALLOWED_ICON_MODES: &[&str] = &["default", "icon", "text", "both"];
+const ALLOWED_DROPDOWN_DIRS: &[&str] = &["auto", "down", "up", "left", "right"];
+const ALLOWED_CUSTOM_TYPES: &[&str] = &["text", "image", "video", "button", "dropdown", "card", "divider"];
 const ALLOWED_WEIGHTS: &[&str] = &["", "400", "500", "600", "700", "800"];
 const ALLOWED_ALIGNS: &[&str] = &["left", "center", "right"];
 const ALLOWED_SHADOWS: &[&str] = &["", "none", "soft", "strong", "glow"];
@@ -106,6 +136,7 @@ pub fn sanitize_optional(input: Option<&Value>) -> Option<Value> {
     );
 
     let custom_pages = sanitize_custom_pages(obj.get("custom_pages").and_then(|v| v.as_array()));
+    let explicit_nav = obj.get("explicit_nav").and_then(|v| v.as_bool()).unwrap_or(false);
 
     Some(json!({
         "version": 1,
@@ -116,6 +147,7 @@ pub fn sanitize_optional(input: Option<&Value>) -> Option<Value> {
             "login": login,
         },
         "custom_pages": custom_pages,
+        "explicit_nav": explicit_nav,
     }))
 }
 
@@ -126,13 +158,12 @@ fn sanitize_theme(input: Option<&Map<String, Value>>) -> Value {
         .filter(|f| ALLOWED_FONTS.contains(f))
         .unwrap_or("Poppins");
 
-    let sidebar_position = match input
+    let sidebar_position = input
         .and_then(|m| m.get("sidebar_position"))
         .and_then(|v| v.as_str())
-    {
-        Some("right") => "right",
-        _ => "left",
-    };
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| ALLOWED_SIDEBAR_POSITIONS.contains(&s.as_str()))
+        .unwrap_or_else(|| "left".to_string());
 
     json!({
         "accent_color": sanitize_color(input.and_then(|m| m.get("accent_color")), "#00bd7a"),
@@ -147,7 +178,7 @@ fn sanitize_theme(input: Option<&Map<String, Value>>) -> Value {
         "border_radius": clamp_i64(input.and_then(|m| m.get("border_radius")), 0, 48, 12),
         "glass_blur": clamp_i64(input.and_then(|m| m.get("glass_blur")), 0, 32, 14),
         "sidebar_bg": sanitize_color(input.and_then(|m| m.get("sidebar_bg")), "rgba(14, 16, 22, 0.82)"),
-        "sidebar_width": clamp_i64(input.and_then(|m| m.get("sidebar_width")), 56, 120, 72),
+        "sidebar_width": clamp_i64(input.and_then(|m| m.get("sidebar_width")), 48, 140, 72),
         "sidebar_position": sidebar_position,
     })
 }
@@ -304,9 +335,9 @@ fn sanitize_layout(input: Option<&Map<String, Value>>, is_system: bool) -> Value
 
     json!({
         "mode": mode,
-        "x": clamp_f64(input.and_then(|m| m.get("x")), 0.0, 95.0, 10.0),
-        "y": clamp_f64(input.and_then(|m| m.get("y")), 0.0, 95.0, 10.0),
-        "w": clamp_f64(input.and_then(|m| m.get("w")), 5.0, 100.0, 30.0),
+        "x": clamp_f64(input.and_then(|m| m.get("x")), 0.0, 97.5, 10.0),
+        "y": clamp_f64(input.and_then(|m| m.get("y")), 0.0, 97.0, 10.0),
+        "w": clamp_f64(input.and_then(|m| m.get("w")), 2.5, 100.0, 30.0),
         "h": clamp_f64(input.and_then(|m| m.get("h")), 3.0, 100.0, 15.0),
         "z": clamp_i64(input.and_then(|m| m.get("z")), 1, 100, 5),
         "order": clamp_i64(input.and_then(|m| m.get("order")), 0, 200, 0),
@@ -408,6 +439,28 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
         _ => "cover",
     };
 
+    let icon = input
+        .and_then(|m| m.get("icon"))
+        .and_then(|v| v.as_str())
+        .filter(|i| *i == "" || ALLOWED_ICONS.contains(i))
+        .unwrap_or("");
+    let icon_url = sanitize_url(input.and_then(|m| m.get("icon_url")));
+    let icon_mode = input
+        .and_then(|m| m.get("icon_mode"))
+        .and_then(|v| v.as_str())
+        .filter(|m| ALLOWED_ICON_MODES.contains(m))
+        .unwrap_or("default");
+    let menu_dir = input
+        .and_then(|m| m.get("menu_dir"))
+        .and_then(|v| v.as_str())
+        .filter(|d| ALLOWED_DROPDOWN_DIRS.contains(d))
+        .unwrap_or("auto");
+    let menu_items = if elem_type == "dropdown" {
+        sanitize_menu_items(input.and_then(|m| m.get("menu_items")).and_then(|v| v.as_array()))
+    } else {
+        Vec::new()
+    };
+
     json!({
         "subtitle": sanitize_plain_text(input.and_then(|m| m.get("subtitle")).and_then(|v| v.as_str()).unwrap_or(""), 300),
         "body": sanitize_plain_text(input.and_then(|m| m.get("body")).and_then(|v| v.as_str()).unwrap_or(""), MAX_TEXT_LENGTH),
@@ -417,7 +470,64 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
         "video_kind": video_kind,
         "action_type": action_type,
         "action_target": action_target,
+        "icon": icon,
+        "icon_url": icon_url,
+        "icon_mode": icon_mode,
+        "menu_dir": menu_dir,
+        "menu_items": menu_items,
     })
+}
+
+fn sanitize_menu_items(incoming: Option<&Vec<Value>>) -> Vec<Value> {
+    let Some(items) = incoming else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for raw in items {
+        if out.len() >= MAX_MENU_ITEMS {
+            break;
+        }
+        let Some(map) = raw.as_object() else { continue };
+        let mut id = sanitize_id(map.get("id").and_then(|v| v.as_str()).unwrap_or(""));
+        if id.is_empty() || seen.contains(&id) {
+            id = format!("mi_{}", out.len() + 1);
+            while seen.contains(&id) {
+                id.push_str("_x");
+            }
+        }
+        seen.insert(id.clone());
+
+        let label_raw = sanitize_plain_text(map.get("label").and_then(|v| v.as_str()).unwrap_or("Lien"), 80);
+        let label = if label_raw.is_empty() { "Lien".to_string() } else { label_raw };
+        let icon = map
+            .get("icon")
+            .and_then(|v| v.as_str())
+            .filter(|i| *i == "" || ALLOWED_ICONS.contains(i))
+            .unwrap_or("");
+        let icon_url = sanitize_url(map.get("icon_url"));
+
+        let action_type = match map.get("action_type").and_then(|v| v.as_str()) {
+            Some("page") => "page",
+            Some("home") => "home",
+            _ => "url",
+        };
+        let action_target = match action_type {
+            "url" => sanitize_url(map.get("action_target")),
+            "page" => sanitize_id(map.get("action_target").and_then(|v| v.as_str()).unwrap_or("")),
+            _ => "home".to_string(),
+        };
+
+        out.push(json!({
+            "id": id,
+            "label": label,
+            "icon": icon,
+            "icon_url": icon_url,
+            "action_type": action_type,
+            "action_target": action_target,
+        }));
+    }
+    out
 }
 
 fn sanitize_id(raw: &str) -> String {
@@ -609,9 +719,9 @@ mod tests {
         let home = clean["elements"]["home"].as_array().unwrap();
         let play = home.iter().find(|e| e["id"] == "play_button").unwrap();
         assert_eq!(play["visible"], true, "non-hideable play button stays visible");
-        assert_eq!(play["layout"]["x"], 95.0);
+        assert_eq!(play["layout"]["x"], 97.5);
         assert_eq!(play["layout"]["y"], 0.0);
-        assert_eq!(play["layout"]["w"], 5.0);
+        assert_eq!(play["layout"]["w"], 2.5);
         assert_eq!(play["layout"]["h"], 100.0);
         assert!(!home.iter().any(|e| e["id"] == "bad_script"));
         assert!(home.iter().any(|e| e["id"] == "settings_button"));
@@ -623,5 +733,70 @@ mod tests {
         assert_eq!(pages[0]["elements"][0]["content"]["url"], "");
         assert_eq!(pages[0]["elements"][1]["content"]["url"], "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
         assert_eq!(pages[0]["elements"][1]["content"]["video_kind"], "youtube");
+    }
+
+    #[test]
+    fn test_sanitize_ui_layout_icons_dropdown_and_no_sidebar() {
+        let payload = json!({
+            "version": 1,
+            "explicit_nav": true,
+            "preset_name": "Free Studio",
+            "theme": {
+                "sidebar_position": "none",
+                "sidebar_width": 64
+            },
+            "elements": {
+                "home": [
+                    {
+                        "id": "play_button",
+                        "type": "system",
+                        "text": "Jouer",
+                        "content": {
+                            "icon": "rocket_invalid",
+                            "icon_url": "javascript:alert(1)",
+                            "icon_mode": "both"
+                        },
+                        "layout": { "mode": "free", "x": 45.0, "y": 50.0, "w": 10.0, "h": 7.0 }
+                    },
+                    {
+                        "id": "menu_links",
+                        "type": "dropdown",
+                        "label": "Liens",
+                        "text": "Liens",
+                        "content": {
+                            "icon": "menu",
+                            "icon_mode": "both",
+                            "menu_dir": "up",
+                            "menu_items": [
+                                { "id": "ok", "label": "Site", "icon": "globe", "action_type": "url", "action_target": "https://example.com" },
+                                { "id": "xss", "label": "<b>Bad</b>", "icon": "bad", "action_type": "url", "action_target": "javascript:alert(1)" }
+                            ]
+                        },
+                        "layout": { "mode": "free", "x": 10.0, "y": 80.0, "w": 12.0, "h": 7.0 }
+                    }
+                ],
+                "login": []
+            },
+            "custom_pages": []
+        });
+
+        let clean = sanitize_optional(Some(&payload)).expect("valid payload");
+        assert_eq!(clean["explicit_nav"], true);
+        assert_eq!(clean["theme"]["sidebar_position"], "none");
+        let home = clean["elements"]["home"].as_array().unwrap();
+        let play = home.iter().find(|e| e["id"] == "play_button").unwrap();
+        assert_eq!(play["content"]["icon"], "");
+        assert_eq!(play["content"]["icon_url"], "");
+        assert_eq!(play["content"]["icon_mode"], "both");
+
+        let menu = home.iter().find(|e| e["id"] == "menu_links").unwrap();
+        assert_eq!(menu["type"], "dropdown");
+        assert_eq!(menu["content"]["menu_dir"], "up");
+        let items = menu["content"]["menu_items"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["action_target"], "https://example.com");
+        assert_eq!(items[1]["label"], "bBad/b");
+        assert_eq!(items[1]["icon"], "");
+        assert_eq!(items[1]["action_target"], "");
     }
 }
