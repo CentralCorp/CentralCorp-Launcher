@@ -233,8 +233,13 @@ function clamp(val, min, max) {
     return Math.max(min, Math.min(max, num));
 }
 
-function applySafeStyle(node, style = {}, theme = {}, skipBoxChrome = false) {
+function applySafeStyle(node, style = {}, theme = {}, options = false) {
     if (!node || !style) return;
+    const opts = typeof options === 'boolean' ? { skipBoxChrome: options } : (options || {});
+    const skipBoxChrome = Boolean(opts.skipBoxChrome);
+    const isSystem = Boolean(opts.isSystem);
+    const isTabPanel = Boolean(opts.isTabPanel);
+
     if (!skipBoxChrome) {
         if (style.bg) node.style.background = style.bg;
         if (style.border_color) node.style.borderColor = style.border_color;
@@ -248,9 +253,19 @@ function applySafeStyle(node, style = {}, theme = {}, skipBoxChrome = false) {
         if (style.padding !== null && style.padding !== undefined) {
             node.style.padding = `${clamp(style.padding, 0, 64)}px`;
         }
-        const blur = style.blur !== null && style.blur !== undefined ? style.blur : theme.glass_blur;
-        if (blur !== null && blur !== undefined) {
-            node.style.backdropFilter = `blur(${clamp(blur, 0, 32)}px)`;
+        // Only fall back to theme.glass_blur on custom elements; system wrappers
+        // (news_section, video_widget, tabs-settings-content, etc.) must keep their own CSS blur
+        // or stay transparent so empty areas never turn into giant blurred rectangles.
+        if (style.blur !== null && style.blur !== undefined) {
+            const clampedBlur = clamp(style.blur, 0, 32);
+            const blurVal = clampedBlur > 0 ? `blur(${clampedBlur}px)` : 'none';
+            node.style.backdropFilter = blurVal;
+            node.style.webkitBackdropFilter = blurVal;
+        } else if (!isSystem && theme.glass_blur !== null && theme.glass_blur !== undefined) {
+            const clampedBlur = clamp(theme.glass_blur, 0, 32);
+            const blurVal = clampedBlur > 0 ? `blur(${clampedBlur}px)` : 'none';
+            node.style.backdropFilter = blurVal;
+            node.style.webkitBackdropFilter = blurVal;
         }
         if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) {
             node.style.boxShadow = SHADOW_MAP[style.shadow];
@@ -264,8 +279,20 @@ function applySafeStyle(node, style = {}, theme = {}, skipBoxChrome = false) {
         node.style.fontSize = `${clamp(style.font_size, 10, 72)}px`;
     }
     if (style.font_weight) node.style.fontWeight = String(style.font_weight);
+
     if (style.opacity !== null && style.opacity !== undefined) {
-        node.style.opacity = String(clamp(style.opacity, 0.1, 1));
+        const op = clamp(style.opacity, 0.1, 1);
+        if (isTabPanel) {
+            // Never set inline opacity on .tabs-settings-content — CSS hides inactive tabs with opacity: 0.
+            if (op < 1) node.style.setProperty('--cc-tab-opacity', String(op));
+            else node.style.removeProperty('--cc-tab-opacity');
+        } else if (isSystem) {
+            // Only apply explicit transparency (< 1) so CSS hover/disabled/hidden opacities keep working.
+            if (op < 1) node.style.opacity = String(op);
+            else node.style.removeProperty('opacity');
+        } else {
+            node.style.opacity = String(op);
+        }
     }
 }
 
@@ -689,7 +716,10 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
         }
 
         applySystemButtonCustomization(target, item);
-        applySafeStyle(target, item.style || {}, theme, false);
+        applySafeStyle(target, item.style || {}, theme, {
+            isSystem: true,
+            isTabPanel: item.id.endsWith('_panel'),
+        });
 
         const l = item.layout || {};
         if (l.mode === 'free') {

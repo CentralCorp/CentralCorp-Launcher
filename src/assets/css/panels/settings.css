@@ -99,12 +99,14 @@
     padding: 30px;
     box-sizing: border-box;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.3s ease;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
 .active-tab-content {
-    opacity: 1;
+    opacity: var(--cc-tab-opacity, 1);
+    visibility: visible;
     pointer-events: all;
 }
 

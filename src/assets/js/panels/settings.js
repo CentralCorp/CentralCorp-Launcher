@@ -862,21 +862,23 @@ class Settings {
     }
 
     initTab() {
-        const tabBtns = document.querySelectorAll('.tab-btn');
-        const tabContents = document.querySelectorAll('.tabs-settings-content');
+        const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+        const tabContents = Array.from(document.querySelectorAll('.tabs-settings-content'));
+        const tabPairs = tabBtns
+            .filter((btn) => !btn.classList.contains('save-tabs-btn'))
+            .map((btn, idx) => ({ btn, content: tabContents[idx] || null }));
 
-        for (let i = 0; i < tabBtns.length; i++) {
-            tabBtns[i].addEventListener('click', () => {
-                if (tabBtns[i].classList.contains('save-tabs-btn')) return;
-                for (let j = 0; j < tabBtns.length; j++) {
-                    if (tabContents[j]) tabContents[j].classList.remove('active-tab-content');
-                    tabBtns[j].classList.remove('active-tab-btn');
-                }
-                if (tabContents[i]) tabContents[i].classList.add('active-tab-content');
-                tabBtns[i].classList.add('active-tab-btn');
+        tabPairs.forEach(({ btn, content }) => {
+            btn.addEventListener('click', () => {
+                tabPairs.forEach((p) => {
+                    if (p.content) p.content.classList.remove('active-tab-content');
+                    p.btn.classList.remove('active-tab-btn');
+                });
+                if (content) content.classList.add('active-tab-content');
+                btn.classList.add('active-tab-btn');
                 this.updateViewerAnimationState();
             });
-        }
+        });
 
         document.querySelector('.save-tabs-btn').addEventListener('click', async () => {
             if (this.skinViewer3D) this.skinViewer3D.stop();
