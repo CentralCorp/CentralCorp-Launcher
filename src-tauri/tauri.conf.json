@@ -48,6 +48,11 @@
       "icons/icon.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "wix": {
+        "version": "5.0.0-1"
+      }
+    }
   }
 }

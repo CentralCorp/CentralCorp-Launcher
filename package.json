@@ -11,7 +11,8 @@
     "scripts": {
         "start": "tauri dev",
         "dev": "tauri dev",
-        "build": "tauri build"
+        "build": "tauri build",
+        "tauri": "tauri"
     },
     "license": "CC0",
     "devDependencies": {
