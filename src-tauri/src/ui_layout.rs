@@ -66,11 +66,12 @@ const ALLOWED_ICONS: &[&str] = &[
     "terminal",
     "folder",
     "refresh",
+    "save",
 ];
 
 const ALLOWED_ICON_MODES: &[&str] = &["default", "icon", "text", "both"];
 const ALLOWED_DROPDOWN_DIRS: &[&str] = &["auto", "down", "up", "left", "right"];
-const ALLOWED_CUSTOM_TYPES: &[&str] = &["text", "image", "video", "button", "dropdown", "card", "divider"];
+const ALLOWED_CUSTOM_TYPES: &[&str] = &["text", "image", "video", "button", "dropdown", "advert", "card", "divider"];
 const ALLOWED_WEIGHTS: &[&str] = &["", "400", "500", "600", "700", "800"];
 const ALLOWED_ALIGNS: &[&str] = &["left", "center", "right"];
 const ALLOWED_SHADOWS: &[&str] = &["", "none", "soft", "strong", "glow"];
@@ -85,8 +86,6 @@ const PROTECTED_HOME_IDS: &[(&str, bool)] = &[
     ("news_section", true),
     ("maintenance_notice", true),
     ("server_status", true),
-    ("video_widget", true),
-    ("advert_banner", true),
 ];
 
 const PROTECTED_LOGIN_IDS: &[(&str, bool)] = &[
@@ -94,6 +93,22 @@ const PROTECTED_LOGIN_IDS: &[(&str, bool)] = &[
     ("login_azuriom_form", false),
     ("login_button", false),
     ("login_microsoft_section", false),
+];
+
+const PROTECTED_SETTINGS_IDS: &[(&str, bool)] = &[
+    ("settings_sidebar", true),
+    ("settings_accounts_tab", false),
+    ("settings_ram_tab", true),
+    ("settings_launch_tab", true),
+    ("settings_mods_tab", true),
+    ("settings_skin_tab", true),
+    ("settings_save_tab", false),
+    ("settings_add_account_btn", true),
+    ("settings_accounts_panel", true),
+    ("settings_ram_panel", true),
+    ("settings_launch_panel", true),
+    ("settings_mods_panel", true),
+    ("settings_skin_panel", true),
 ];
 
 /// Defense-in-depth sanitizer for `ui_layout` received from the panel or Azuriom plugin.
@@ -134,6 +149,11 @@ pub fn sanitize_optional(input: Option<&Value>) -> Option<Value> {
         PROTECTED_LOGIN_IDS,
         true,
     );
+    let settings = sanitize_page_elements(
+        elements_obj.and_then(|e| e.get("settings")).and_then(|v| v.as_array()),
+        PROTECTED_SETTINGS_IDS,
+        true,
+    );
 
     let custom_pages = sanitize_custom_pages(obj.get("custom_pages").and_then(|v| v.as_array()));
     let explicit_nav = obj.get("explicit_nav").and_then(|v| v.as_bool()).unwrap_or(false);
@@ -145,6 +165,7 @@ pub fn sanitize_optional(input: Option<&Value>) -> Option<Value> {
         "elements": {
             "home": home,
             "login": login,
+            "settings": settings,
         },
         "custom_pages": custom_pages,
         "explicit_nav": explicit_nav,
@@ -165,6 +186,15 @@ fn sanitize_theme(input: Option<&Map<String, Value>>) -> Value {
         .filter(|s| ALLOWED_SIDEBAR_POSITIONS.contains(&s.as_str()))
         .unwrap_or_else(|| "left".to_string());
 
+    let splash = sanitize_plain_text(
+        input.and_then(|m| m.get("splash")).and_then(|v| v.as_str()).unwrap_or(""),
+        255,
+    );
+    let splash_author = sanitize_plain_text(
+        input.and_then(|m| m.get("splash_author")).and_then(|v| v.as_str()).unwrap_or(""),
+        120,
+    );
+
     json!({
         "accent_color": sanitize_color(input.and_then(|m| m.get("accent_color")), "#00bd7a"),
         "bg_color": sanitize_color(input.and_then(|m| m.get("bg_color")), "#0e1015"),
@@ -180,6 +210,8 @@ fn sanitize_theme(input: Option<&Map<String, Value>>) -> Value {
         "sidebar_bg": sanitize_color(input.and_then(|m| m.get("sidebar_bg")), "rgba(14, 16, 22, 0.82)"),
         "sidebar_width": clamp_i64(input.and_then(|m| m.get("sidebar_width")), 48, 140, 72),
         "sidebar_position": sidebar_position,
+        "splash": splash,
+        "splash_author": splash_author,
     })
 }
 
@@ -461,6 +493,20 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
         Vec::new()
     };
 
+    let tooltip = sanitize_plain_text(
+        input.and_then(|m| m.get("tooltip")).and_then(|v| v.as_str()).unwrap_or(""),
+        200,
+    );
+    let scroll = input
+        .and_then(|m| m.get("scroll"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    let scroll_speed = clamp_i64(input.and_then(|m| m.get("scroll_speed")), 5, 60, 18);
+    let popover = input
+        .and_then(|m| m.get("popover"))
+        .and_then(|v| v.as_object())
+        .map(sanitize_popover);
+
     json!({
         "subtitle": sanitize_plain_text(input.and_then(|m| m.get("subtitle")).and_then(|v| v.as_str()).unwrap_or(""), 300),
         "body": sanitize_plain_text(input.and_then(|m| m.get("body")).and_then(|v| v.as_str()).unwrap_or(""), MAX_TEXT_LENGTH),
@@ -473,8 +519,41 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
         "icon": icon,
         "icon_url": icon_url,
         "icon_mode": icon_mode,
+        "tooltip": tooltip,
+        "scroll": scroll,
+        "scroll_speed": scroll_speed,
         "menu_dir": menu_dir,
         "menu_items": menu_items,
+        "popover": popover,
+    })
+}
+
+fn sanitize_popover(input: &Map<String, Value>) -> Value {
+    let radius = input
+        .get("radius")
+        .and_then(|v| v.as_i64())
+        .map(|v| v.clamp(0, 32));
+    json!({
+        "header_text": sanitize_plain_text(input.get("header_text").and_then(|v| v.as_str()).unwrap_or(""), 80),
+        "width": clamp_i64(input.get("width"), 200, 460, 290),
+        "bg": sanitize_color(input.get("bg"), ""),
+        "border_color": sanitize_color(input.get("border_color"), ""),
+        "radius": radius,
+        "card_bg": sanitize_color(input.get("card_bg"), ""),
+        "card_border": sanitize_color(input.get("card_border"), ""),
+        "active_bg": sanitize_color(input.get("active_bg"), ""),
+        "active_border": sanitize_color(input.get("active_border"), ""),
+        "icon_bg": sanitize_color(input.get("icon_bg"), ""),
+        "pill_bg": sanitize_color(input.get("pill_bg"), ""),
+        "pill_color": sanitize_color(input.get("pill_color"), ""),
+        "dot_color": sanitize_color(input.get("dot_color"), ""),
+        "title_color": sanitize_color(input.get("title_color"), ""),
+        "show_header": input.get("show_header").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_icon": input.get("show_icon").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_desc": input.get("show_desc").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_version": input.get("show_version").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_loader": input.get("show_loader").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_dot": input.get("show_dot").and_then(|v| v.as_bool()).unwrap_or(true),
     })
 }
 
@@ -798,5 +877,98 @@ mod tests {
         assert_eq!(items[1]["label"], "bBad/b");
         assert_eq!(items[1]["icon"], "");
         assert_eq!(items[1]["action_target"], "");
+    }
+
+    #[test]
+    fn test_sanitize_ui_layout_v3_settings_advert_popover_tooltip_splash() {
+        let payload = json!({
+            "version": 1,
+            "explicit_nav": true,
+            "preset_name": "Studio v3",
+            "theme": {
+                "splash": "<b>Bienvenue</b>",
+                "splash_author": "CentralCorp"
+            },
+            "elements": {
+                "home": [
+                    {
+                        "id": "instance_selector",
+                        "type": "system",
+                        "content": {
+                            "tooltip": "<b>Choisir</b>",
+                            "popover": {
+                                "header_text": "Serveurs",
+                                "width": 999,
+                                "bg": "javascript:alert(1)",
+                                "card_bg": "#111827",
+                                "show_desc": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "adv_1",
+                        "type": "advert",
+                        "text": "Événement ce soir !",
+                        "content": {
+                            "scroll": true,
+                            "scroll_speed": 2,
+                            "tooltip": "Annonce"
+                        },
+                        "layout": { "mode": "free", "x": 6.0, "y": 90.0, "w": 92.0, "h": 5.0 }
+                    }
+                ],
+                "login": [],
+                "settings": [
+                    {
+                        "id": "settings_save_tab",
+                        "type": "system",
+                        "visible": false,
+                        "content": {
+                            "icon": "save",
+                            "icon_mode": "both",
+                            "tooltip": "Sauvegarder"
+                        }
+                    },
+                    {
+                        "id": "settings_mods_tab",
+                        "type": "system",
+                        "visible": false
+                    }
+                ]
+            },
+            "custom_pages": []
+        });
+
+        let clean = sanitize_optional(Some(&payload)).expect("valid v3 payload");
+        assert_eq!(clean["theme"]["splash"], "bBienvenue/b");
+        assert_eq!(clean["theme"]["splash_author"], "CentralCorp");
+
+        let home = clean["elements"]["home"].as_array().unwrap();
+        let inst = home.iter().find(|e| e["id"] == "instance_selector").unwrap();
+        assert_eq!(inst["content"]["tooltip"], "bChoisir/b");
+        assert_eq!(inst["content"]["popover"]["header_text"], "Serveurs");
+        assert_eq!(inst["content"]["popover"]["width"], 460);
+        assert_eq!(inst["content"]["popover"]["bg"], "");
+        assert_eq!(inst["content"]["popover"]["card_bg"], "#111827");
+        assert_eq!(inst["content"]["popover"]["show_desc"], false);
+
+        let adv = home.iter().find(|e| e["id"] == "adv_1").unwrap();
+        assert_eq!(adv["type"], "advert");
+        assert_eq!(adv["content"]["scroll"], true);
+        assert_eq!(adv["content"]["scroll_speed"], 5);
+        assert_eq!(adv["content"]["tooltip"], "Annonce");
+
+        assert!(!home.iter().any(|e| e["id"] == "advert_banner"));
+        assert!(!home.iter().any(|e| e["id"] == "video_widget"));
+
+        let settings = clean["elements"]["settings"].as_array().unwrap();
+        let save_tab = settings.iter().find(|e| e["id"] == "settings_save_tab").unwrap();
+        assert_eq!(save_tab["visible"], true, "settings_save_tab is non-hideable");
+        assert_eq!(save_tab["content"]["icon"], "save");
+        assert_eq!(save_tab["content"]["tooltip"], "Sauvegarder");
+
+        let mods_tab = settings.iter().find(|e| e["id"] == "settings_mods_tab").unwrap();
+        assert_eq!(mods_tab["visible"], false, "settings_mods_tab is hideable");
+        assert!(settings.iter().any(|e| e["id"] == "settings_accounts_panel"));
     }
 }

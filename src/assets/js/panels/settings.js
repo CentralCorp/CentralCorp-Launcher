@@ -147,6 +147,14 @@ class Settings {
         const modsTabBtn = document.getElementById('mods-tab');
         if (!modsTabBtn) return;
 
+        if (modsTabBtn.dataset.ccUserHidden === '1') {
+            modsTabBtn.style.display = 'none';
+            if (modsTabBtn.classList.contains('active-tab-btn')) {
+                document.querySelector('.default-tab-btn')?.click();
+            }
+            return;
+        }
+
         const inst = await getActiveInstance(this.config, this.database);
         const modded = isInstanceModded(inst, this.config);
         modsTabBtn.style.display = modded ? '' : 'none';

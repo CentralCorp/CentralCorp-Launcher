@@ -55,12 +55,16 @@ class Splash {
         const configPromise = config.GetConfig().then((cfg) => {
             if (cfg) {
                 applyAccentColor(cfg);
-                if (cfg.splash) {
+                const layoutSplash = cfg.ui_layout?.theme?.splash;
+                const layoutSplashAuthor = cfg.ui_layout?.theme?.splash_author;
+                const effectiveSplash = layoutSplash || cfg.splash;
+                const effectiveAuthor = layoutSplashAuthor || cfg.splash_author;
+                if (effectiveSplash) {
                     this._customSplashApplied = true;
-                    this.splashMessage.textContent = cfg.splash;
+                    this.splashMessage.textContent = effectiveSplash;
                 }
-                if (cfg.splash_author && this.splashAuthor?.children?.[0]) {
-                    this.splashAuthor.children[0].textContent = `@${cfg.splash_author}`;
+                if (effectiveAuthor && this.splashAuthor?.children?.[0]) {
+                    this.splashAuthor.children[0].textContent = `@${effectiveAuthor}`;
                 }
             }
             return cfg;

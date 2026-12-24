@@ -514,11 +514,18 @@
     box-shadow: 0 0 8px var(--accent-color-glow);
 }
 
+.maintenance-notice-item {
+    min-height: 52px;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
 .maintenance-notice-card {
     display: flex;
     align-items: center;
     gap: 10px;
+    min-height: 52px;
     padding: 10px 12px;
+    box-sizing: border-box;
     border-radius: var(--radius-md);
     background: linear-gradient(135deg, rgba(230, 57, 70, 0.18) 0%, rgba(230, 57, 70, 0.08) 100%);
     border: 1px solid rgba(230, 57, 70, 0.4);
@@ -528,10 +535,20 @@
     font: 500 12px/1.4 'Poppins', sans-serif;
 }
 
+.maintenance-notice-card.bypass {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(245, 158, 11, 0.08) 100%);
+    border-color: rgba(245, 158, 11, 0.48);
+    color: #fef3c7;
+}
+
 .maintenance-notice-icon {
     color: #ff7b85;
     font-size: 14px;
     flex-shrink: 0;
+}
+
+.maintenance-notice-card.bypass .maintenance-notice-icon {
+    color: #fbbf24;
 }
 
 .maintenance-notice-text {
@@ -669,7 +686,7 @@
     grid-row: 2;
     background: linear-gradient(90deg, rgba(180, 40, 40, 0.92) 0%, rgba(140, 25, 25, 0.95) 100%);
     border-radius: var(--radius-md);
-    min-height: 44px;
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -827,11 +844,11 @@ body::-webkit-scrollbar {
     left: 72px;
     top: 50%;
     transform: translateY(-50%) translateX(-10px);
-    background: var(--bg-primary);
+    background: var(--cc-pop-bg, var(--bg-primary));
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid var(--border-accent);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--cc-pop-border, var(--border-accent));
+    border-radius: var(--cc-pop-radius, var(--radius-md));
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
     padding: 12px;
     width: 290px;
@@ -861,7 +878,16 @@ body::-webkit-scrollbar {
     top: 50%;
     transform: translateY(-50%);
     border: 8px solid transparent;
-    border-right-color: var(--border-accent);
+    border-right-color: var(--cc-pop-border, var(--border-accent));
+}
+
+.instance-popover.cc-hide-header .instance-popover-header,
+.instance-popover.cc-hide-icon .instance-card-icon-wrap,
+.instance-popover.cc-hide-desc .instance-card-desc,
+.instance-popover.cc-hide-version .instance-meta-pill.version,
+.instance-popover.cc-hide-loader .instance-meta-pill.loader,
+.instance-popover.cc-hide-dot .instance-card-check {
+    display: none;
 }
 
 .instance-popover-header {
@@ -897,8 +923,8 @@ body::-webkit-scrollbar {
     gap: 10px;
     padding: 8px 10px;
     border-radius: var(--radius-sm);
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--border-subtle);
+    background: var(--cc-pop-card-bg, rgba(255, 255, 255, 0.03));
+    border: 1px solid var(--cc-pop-card-border, var(--border-subtle));
     cursor: pointer;
     transition: var(--transition-fast);
     text-align: left;
@@ -906,12 +932,12 @@ body::-webkit-scrollbar {
 
 .instance-card:hover {
     background: var(--bg-hover);
-    border-color: var(--border-accent);
+    border-color: var(--cc-pop-border, var(--border-accent));
 }
 
 .instance-card.active {
-    background: var(--accent-color-subtle);
-    border-color: var(--accent-color);
+    background: var(--cc-pop-active-bg, var(--accent-color-subtle));
+    border-color: var(--cc-pop-active-border, var(--accent-color));
     box-shadow: 0 0 16px rgba(0, 0, 0, 0.25);
 }
 
@@ -919,7 +945,7 @@ body::-webkit-scrollbar {
     width: 36px;
     height: 36px;
     border-radius: var(--radius-sm);
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--cc-pop-icon-bg, rgba(255, 255, 255, 0.06));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -936,7 +962,7 @@ body::-webkit-scrollbar {
 .instance-card-icon-wrap svg {
     width: 18px;
     height: 18px;
-    color: var(--accent-color);
+    color: var(--cc-pop-dot-color, var(--accent-color));
 }
 
 .instance-card-body {
@@ -949,7 +975,7 @@ body::-webkit-scrollbar {
 
 .instance-card-title {
     font: 600 13px/1.25 'Poppins', sans-serif;
-    color: var(--text-primary);
+    color: var(--cc-pop-title-color, var(--text-primary));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -977,8 +1003,8 @@ body::-webkit-scrollbar {
     font: 500 10px/1.1 'Poppins', sans-serif;
     padding: 2px 6px;
     border-radius: 5px;
-    background: rgba(255, 255, 255, 0.07);
-    color: var(--text-secondary);
+    background: var(--cc-pop-pill-bg, rgba(255, 255, 255, 0.07));
+    color: var(--cc-pop-pill-color, var(--text-secondary));
 }
 
 .instance-meta-pill.loader {
@@ -993,11 +1019,17 @@ body::-webkit-scrollbar {
     border: 1px solid rgba(230, 57, 70, 0.35);
 }
 
+.instance-meta-pill.maintenance-bypass {
+    color: #fde68a;
+    background: rgba(245, 158, 11, 0.2);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
 .instance-card-check {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent-color);
+    background: var(--cc-pop-dot-color, var(--accent-color));
     box-shadow: 0 0 10px var(--accent-color-glow);
     flex-shrink: 0;
     opacity: 0;

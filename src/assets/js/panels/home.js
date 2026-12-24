@@ -214,6 +214,48 @@ class Home {
             ? `${t('select_instance')} • ${active.name}`
             : t('select_instance');
 
+        const popoverEl = document.getElementById('instance-popover');
+        const popoverHeaderEl = document.getElementById('instance-popover-header');
+        const instLayoutEl = this.config?.ui_layout?.elements?.home?.find((e) => e.id === 'instance_selector');
+        const popoverCfg = instLayoutEl?.content?.popover && typeof instLayoutEl.content.popover === 'object'
+            ? instLayoutEl.content.popover
+            : {};
+
+        if (popoverEl) {
+            popoverEl.classList.toggle('cc-hide-header', popoverCfg.show_header === false);
+            popoverEl.classList.toggle('cc-hide-icon', popoverCfg.show_icon === false);
+            popoverEl.classList.toggle('cc-hide-desc', popoverCfg.show_desc === false);
+            popoverEl.classList.toggle('cc-hide-version', popoverCfg.show_version === false);
+            popoverEl.classList.toggle('cc-hide-loader', popoverCfg.show_loader === false);
+            popoverEl.classList.toggle('cc-hide-dot', popoverCfg.show_dot === false);
+            if (typeof popoverCfg.width === 'number' && popoverCfg.width >= 200) {
+                popoverEl.style.width = `${popoverCfg.width}px`;
+            } else {
+                popoverEl.style.removeProperty('width');
+            }
+            const cssVars = {
+                '--cc-pop-bg': popoverCfg.bg,
+                '--cc-pop-border': popoverCfg.border_color,
+                '--cc-pop-radius': typeof popoverCfg.radius === 'number' ? `${popoverCfg.radius}px` : '',
+                '--cc-pop-card-bg': popoverCfg.card_bg,
+                '--cc-pop-card-border': popoverCfg.card_border,
+                '--cc-pop-active-bg': popoverCfg.active_bg,
+                '--cc-pop-active-border': popoverCfg.active_border,
+                '--cc-pop-icon-bg': popoverCfg.icon_bg,
+                '--cc-pop-pill-bg': popoverCfg.pill_bg,
+                '--cc-pop-pill-color': popoverCfg.pill_color,
+                '--cc-pop-dot-color': popoverCfg.dot_color,
+                '--cc-pop-title-color': popoverCfg.title_color,
+            };
+            for (const [k, v] of Object.entries(cssVars)) {
+                if (v) popoverEl.style.setProperty(k, v);
+                else popoverEl.style.removeProperty(k);
+            }
+        }
+        if (popoverHeaderEl) {
+            popoverHeaderEl.textContent = popoverCfg.header_text || t('select_instance');
+        }
+
         // Render instance cards in popover
         const fragment = document.createDocumentFragment();
         for (const inst of instances) {
@@ -236,7 +278,9 @@ class Home {
                         ? t('instance_maintenance')
                         : t('instance_whitelisted')
                 )}</span>`
-                : '';
+                : (access.maintenanceActive && access.bypassed
+                    ? `<span class="instance-meta-pill maintenance-bypass">${escapeHtml(`${t('instance_maintenance')} (Bypass)`)}</span>`
+                    : '');
 
             card.innerHTML = `
                 <div class="instance-card-icon-wrap">
@@ -250,7 +294,7 @@ class Home {
                     <div class="instance-card-title">${escapeHtml(inst.name || inst.slug)}</div>
                     ${cleanDesc ? `<div class="instance-card-desc">${escapeHtml(cleanDesc)}</div>` : ''}
                     <div class="instance-card-badges">
-                        <span class="instance-meta-pill">${escapeHtml(inst.game_version || '')}</span>
+                        <span class="instance-meta-pill version">${escapeHtml(inst.game_version || '')}</span>
                         <span class="instance-meta-pill loader">${escapeHtml(loaderLabel)}</span>
                         ${lockBadgeHtml}
                     </div>
@@ -839,6 +883,13 @@ class Home {
         const videoContainer = document.querySelector('.ytb');
         if (!videoContainer) return;
 
+        const homeEls = this.config?.ui_layout?.elements?.home;
+        const hasLegacySlot = Array.isArray(homeEls) && homeEls.some((e) => e.id === 'video_widget');
+        if (Array.isArray(homeEls) && !hasLegacySlot) {
+            videoContainer.style.display = 'none';
+            return;
+        }
+
         if (!this.config.video_activate || !this.config.video_url) {
             videoContainer.style.display = 'none';
             return;
@@ -893,6 +944,13 @@ class Home {
     initAdvert() {
         const advertBanner = document.querySelector('.advert-banner');
         if (!advertBanner) return;
+
+        const homeEls = this.config?.ui_layout?.elements?.home;
+        const hasLegacySlot = Array.isArray(homeEls) && homeEls.some((e) => e.id === 'advert_banner');
+        if (Array.isArray(homeEls) && !hasLegacySlot) {
+            advertBanner.style.display = 'none';
+            return;
+        }
 
         if (this.config.alert_activate && this.config.alert_msg) {
             const message = String(this.config.alert_msg);

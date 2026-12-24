@@ -59,6 +59,7 @@ const SVG_ICONS = {
     terminal: { els: [['polyline', { points: '4 17 10 11 4 5' }], ['line', { x1: 12, y1: 19, x2: 20, y2: 19 }]] },
     folder: { els: [['path', { d: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' }]] },
     refresh: { els: [['polyline', { points: '23 4 23 10 17 10' }], ['polyline', { points: '1 20 1 14 7 14' }], ['path', { d: 'M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15' }]] },
+    save: { els: [['path', { d: 'M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z' }], ['polyline', { points: '17 21 17 13 7 13 7 21' }], ['polyline', { points: '7 3 7 8 15 8' }]] },
 };
 
 const DEFAULT_SYSTEM_ICONS = {
@@ -68,6 +69,13 @@ const DEFAULT_SYSTEM_ICONS = {
     login_header: 'user',
     login_button: 'login',
     login_microsoft_section: 'microsoft',
+    settings_accounts_tab: 'user',
+    settings_ram_tab: 'terminal',
+    settings_launch_tab: 'play',
+    settings_mods_tab: 'layers',
+    settings_skin_tab: 'sparkles',
+    settings_save_tab: 'save',
+    settings_add_account_btn: 'user',
 };
 
 const SHADOW_MAP = {
@@ -98,6 +106,22 @@ const LOGIN_SELECTOR_MAP = {
     login_microsoft_section: '#microsoft-auth-section',
 };
 
+const SETTINGS_SELECTOR_MAP = {
+    settings_sidebar: '.panel.settings .tabs-settings-btn',
+    settings_accounts_tab: '#accounts-tab',
+    settings_ram_tab: '#ram-tab',
+    settings_launch_tab: '#launch-tab',
+    settings_mods_tab: '#mods-tab',
+    settings_skin_tab: '#skin-tab',
+    settings_save_tab: '#save-tab',
+    settings_add_account_btn: '#add-account-btn',
+    settings_accounts_panel: { selector: '.panel.settings .tabs-settings-content', index: 0 },
+    settings_ram_panel: { selector: '.panel.settings .tabs-settings-content', index: 1 },
+    settings_launch_panel: { selector: '.panel.settings .tabs-settings-content', index: 2 },
+    settings_mods_panel: { selector: '.panel.settings .tabs-settings-content', index: 3 },
+    settings_skin_panel: { selector: '.panel.settings .tabs-settings-content', index: 4 },
+};
+
 const NON_HIDEABLE_IDS = new Set([
     'instance_selector',
     'play_button',
@@ -105,6 +129,8 @@ const NON_HIDEABLE_IDS = new Set([
     'login_azuriom_form',
     'login_button',
     'login_microsoft_section',
+    'settings_accounts_tab',
+    'settings_save_tab',
 ]);
 
 let dropdownDismissBound = false;
@@ -359,7 +385,8 @@ function populateButtonNode(btn, item, fallbackText = '', includeChevron = false
             btn.appendChild(chev);
         }
     }
-    if (text) btn.title = text;
+    const tip = (item.content && item.content.tooltip) || text;
+    if (tip) btn.title = tip;
 }
 
 function executeAction(actionType, actionTarget, handlers) {
@@ -529,11 +556,26 @@ function buildCustomElementNode(item, theme, handlers) {
 
         node.appendChild(btn);
         node.appendChild(menu);
+    } else if (item.type === 'advert') {
+        const marquee = document.createElement('div');
+        marquee.className = 'cc-advert-marquee';
+        if (content.scroll === false) {
+            marquee.classList.add('no-scroll');
+        } else {
+            const speed = clamp(content.scroll_speed ?? 18, 5, 60);
+            marquee.style.setProperty('--cc-advert-duration', `${speed}s`);
+        }
+        marquee.textContent = item.text || '';
+        node.appendChild(marquee);
     } else if (item.type === 'divider') {
         const line = document.createElement('div');
         line.className = 'cc-custom-el-divider-line';
         if (item.style?.color) line.style.background = item.style.color;
         node.appendChild(line);
+    }
+
+    if (content.tooltip) {
+        node.title = String(content.tooltip);
     }
 
     return node;
@@ -584,7 +626,29 @@ function applySystemButtonCustomization(target, item) {
             msBtn.classList.add('cc-has-custom-content');
             populateButtonNode(msBtn, item, 'Microsoft', false);
         }
+    } else if (
+        item.id === 'settings_accounts_tab' ||
+        item.id === 'settings_ram_tab' ||
+        item.id === 'settings_launch_tab' ||
+        item.id === 'settings_mods_tab' ||
+        item.id === 'settings_skin_tab' ||
+        item.id === 'settings_save_tab' ||
+        item.id === 'settings_add_account_btn'
+    ) {
+        const fallbackLabel = target.textContent ? target.textContent.trim() : item.label || '';
+        target.classList.add('cc-has-custom-content');
+        populateButtonNode(target, item, fallbackLabel, false);
     }
+}
+
+function resolveTargetNode(spec) {
+    if (!spec) return null;
+    if (typeof spec === 'string') return document.querySelector(spec);
+    if (typeof spec === 'object' && spec.selector) {
+        const list = document.querySelectorAll(spec.selector);
+        return list[spec.index || 0] || null;
+    }
+    return null;
 }
 
 function applySystemElements(items, selectorMap, theme, customLayerHost, handlers) {
@@ -600,15 +664,28 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
             return;
         }
 
-        const selector = selectorMap[item.id];
-        if (!selector) return;
-        const target = document.querySelector(selector);
+        const spec = selectorMap[item.id];
+        const target = resolveTargetNode(spec);
         if (!target) return;
 
-        if (NON_HIDEABLE_IDS.has(item.id) || item.visible !== false) {
-            target.style.removeProperty('display');
-        } else if (item.hideable) {
+        const isUserHidden = !NON_HIDEABLE_IDS.has(item.id) && item.hideable && item.visible === false;
+        if (isUserHidden) {
+            target.dataset.ccUserHidden = '1';
             target.style.display = 'none';
+        } else {
+            delete target.dataset.ccUserHidden;
+            if (item.id === 'maintenance_notice') {
+                // Keep reserved slot visibility controlled by updatePlayButtonState(); only clear forced display:none
+                if (target.style.display === 'none') {
+                    target.style.removeProperty('display');
+                }
+            } else if (!item.id.endsWith('_panel')) {
+                target.style.removeProperty('display');
+            }
+        }
+
+        if (item.content?.tooltip) {
+            target.title = String(item.content.tooltip);
         }
 
         applySystemButtonCustomization(target, item);
@@ -626,6 +703,11 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
             const loginContent = document.querySelector('.panel.login .login-content');
             if (loginCardAncestor && loginContent) {
                 loginContent.appendChild(target);
+            }
+            const settingsTabsAncestor = target.closest('.tabs-settings-btn');
+            const settingsContent = document.querySelector('.panel.settings .settings-content');
+            if (settingsTabsAncestor && settingsContent) {
+                settingsContent.appendChild(target);
             }
             target.classList.add('cc-layout-free-el');
             target.style.left = `${clamp(l.x, 0, 97.5)}%`;
@@ -797,7 +879,16 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
         loginHost.appendChild(loginLayer);
     }
 
+    const settingsHost = document.querySelector('.panel.settings .settings-content');
+    let settingsLayer = null;
+    if (settingsHost && Array.isArray(layout.elements?.settings) && layout.elements.settings.some((i) => i && i.type !== 'system')) {
+        settingsLayer = document.createElement('div');
+        settingsLayer.className = 'cc-custom-layer';
+        settingsHost.appendChild(settingsLayer);
+    }
+
     applySystemElements(layout.elements?.home, HOME_SELECTOR_MAP, theme, homeLayer, handlers);
     applySystemElements(layout.elements?.login, LOGIN_SELECTOR_MAP, theme, loginLayer, handlers);
+    applySystemElements(layout.elements?.settings, SETTINGS_SELECTOR_MAP, theme, settingsLayer, handlers);
     buildCustomPages(layout.custom_pages, theme, handlers, Boolean(layout.explicit_nav), layout.elements?.home);
 }

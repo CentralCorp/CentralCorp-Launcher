@@ -285,6 +285,47 @@
     gap: 8px;
 }
 
+.tab-btn-css.cc-has-custom-content,
+#add-account-btn.cc-has-custom-content {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Custom advert marquee element (no forced min-height) */
+.cc-custom-el-advert {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    min-height: 0;
+    padding: 0;
+    background: linear-gradient(90deg, rgba(180, 40, 40, 0.92) 0%, rgba(140, 25, 25, 0.95) 100%);
+    border: 1px solid rgba(255, 100, 100, 0.25);
+    border-radius: var(--radius-md, 12px);
+}
+.cc-advert-marquee {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    font-weight: 600;
+    padding: 0 18px;
+    animation: ccAdvertScroll var(--cc-advert-duration, 18s) linear infinite;
+}
+.cc-advert-marquee.no-scroll {
+    animation: none;
+    white-space: normal;
+    text-align: center;
+    width: 100%;
+    justify-content: center;
+    padding: 4px 14px;
+    box-sizing: border-box;
+}
+@keyframes ccAdvertScroll {
+    0% { transform: translateX(100%); }
+    100% { transform: translateX(-100%); }
+}
+
 /* Dropdown menu panel */
 .cc-dropdown-menu {
     position: absolute;
@@ -511,6 +552,10 @@
     box-sizing: border-box !important;
     z-index: 22;
     margin: 0 !important;
+}
+
+.panel.settings .tabs-settings-content.cc-layout-free-el:not(.active-tab-content) {
+    display: none !important;
 }
 
 @media (max-width: 850px) {

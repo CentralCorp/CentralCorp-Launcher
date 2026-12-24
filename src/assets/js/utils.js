@@ -553,25 +553,45 @@ export function canBypassMaintenance(account, scopeObj) {
 
 export function evaluateInstanceAccess(account, instance, cfg) {
     // 1. Instance-level maintenance check
-    if (
-        instance?.maintenance &&
-        !canBypassMaintenance(account, instance) &&
-        !canBypassMaintenance(account, cfg)
-    ) {
+    if (instance?.maintenance) {
         const cleanMsg = stripHtmlToText(instance.maintenance_message) || t('instance_maintenance');
+        const bypassed = canBypassMaintenance(account, instance) || canBypassMaintenance(account, cfg);
+        if (!bypassed) {
+            return {
+                locked: true,
+                reason: 'maintenance',
+                maintenanceActive: true,
+                bypassed: false,
+                message: cleanMsg,
+            };
+        }
         return {
-            locked: true,
+            locked: false,
             reason: 'maintenance',
+            maintenanceActive: true,
+            bypassed: true,
             message: cleanMsg,
         };
     }
 
-    // 2. Global maintenance check (in case user bypassed or switched account)
-    if (cfg?.maintenance && !canBypassMaintenance(account, cfg)) {
+    // 2. Global maintenance check (even when bypassed, surface notice so admins can verify maintenance)
+    if (cfg?.maintenance) {
         const cleanMsg = stripHtmlToText(cfg.maintenance_message) || t('maintenance_active');
+        const bypassed = canBypassMaintenance(account, cfg);
+        if (!bypassed) {
+            return {
+                locked: true,
+                reason: 'maintenance',
+                maintenanceActive: true,
+                bypassed: false,
+                message: cleanMsg,
+            };
+        }
         return {
-            locked: true,
+            locked: false,
             reason: 'maintenance',
+            maintenanceActive: true,
+            bypassed: true,
             message: cleanMsg,
         };
     }
@@ -586,12 +606,14 @@ export function evaluateInstanceAccess(account, instance, cfg) {
             return {
                 locked: true,
                 reason: 'whitelist',
+                maintenanceActive: false,
+                bypassed: false,
                 message: t('instance_whitelisted') || t('unavailable'),
             };
         }
     }
 
-    return { locked: false, reason: null, message: t('play') };
+    return { locked: false, reason: null, maintenanceActive: false, bypassed: false, message: t('play') };
 }
 
 export function updatePlayerWidgets(account, cfg) {
@@ -603,7 +625,7 @@ export function updatePlayerWidgets(account, cfg) {
 
     const roleName = account?.user_info?.role?.name || null;
     if (sidebarRole) {
-        if (showRole && roleName) {
+        if (sidebarRole.dataset.ccUserHidden !== '1' && showRole && roleName) {
             sidebarRole.style.display = '';
             sidebarRole.textContent = roleName;
         } else {
@@ -614,7 +636,7 @@ export function updatePlayerWidgets(account, cfg) {
 
     if (monnaieEl) {
         const pts = account?.user_info?.monnaie ?? account?.user_info?.money ?? 0;
-        if (showMoney) {
+        if (monnaieEl.dataset.ccUserHidden !== '1' && showMoney) {
             monnaieEl.style.display = '';
             monnaieEl.textContent = `${pts} pts`;
         } else {
@@ -629,20 +651,37 @@ export function updatePlayButtonState(account, instance, cfg) {
     const noticeBox = document.getElementById('maintenance-notice');
     const noticeText = document.getElementById('maintenance-notice-text');
     const noticeIcon = noticeBox?.querySelector('.maintenance-notice-icon');
+    const noticeCard = noticeBox?.querySelector('.maintenance-notice-card');
 
     const access = evaluateInstanceAccess(account, instance, cfg);
 
     if (noticeBox && noticeText) {
-        if (access.locked && access.message) {
-            noticeText.textContent = access.message;
+        const showNotice = Boolean((access.locked || access.maintenanceActive) && access.message);
+        if (showNotice) {
+            const bypassSuffix = access.bypassed ? ' (Bypass)' : '';
+            noticeText.textContent = `${access.message}${bypassSuffix}`;
             if (noticeIcon) {
                 noticeIcon.classList.toggle('fa-wrench', access.reason === 'maintenance');
                 noticeIcon.classList.toggle('fa-lock', access.reason !== 'maintenance');
             }
-            noticeBox.style.display = '';
+            if (noticeCard) {
+                noticeCard.classList.toggle('bypass', Boolean(access.bypassed));
+            }
+            noticeBox.classList.add('is-active');
+            noticeBox.classList.toggle('is-bypass', Boolean(access.bypassed));
+            noticeBox.style.visibility = 'visible';
+            noticeBox.setAttribute('aria-hidden', 'false');
         } else {
-            noticeBox.style.display = 'none';
             noticeText.textContent = '';
+            if (noticeCard) {
+                noticeCard.classList.remove('bypass');
+            }
+            noticeBox.classList.remove('is-active', 'is-bypass');
+            noticeBox.style.visibility = 'hidden';
+            noticeBox.setAttribute('aria-hidden', 'true');
+        }
+        if (noticeBox.dataset.ccUserHidden !== '1') {
+            noticeBox.style.removeProperty('display');
         }
     }
 
