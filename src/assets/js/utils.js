@@ -40,33 +40,102 @@ const DROP_SUBTREE_TAGS = new Set([
 
 let translations = {};
 let translationsPromise = null;
+let activeLang = 'en';
 
-export function initTranslations() {
-    if (!translationsPromise) {
-        translationsPromise = (async () => {
-            const rawLang = (navigator.language || 'en').split('-')[0].toLowerCase();
-            const lang = SUPPORTED_LANGS.includes(rawLang) ? rawLang : 'en';
-            try {
-                const res = await fetch(`./assets/translations/${lang}.json`);
-                if (res.ok) {
-                    translations = await res.json();
-                    return translations;
-                }
-            } catch (_) {
-                // Fall back to English below
+export function getSavedLanguagePreference() {
+    try {
+        const val = localStorage.getItem('cc_lang');
+        if (val && val.trim()) return val.trim().toLowerCase();
+    } catch (_) {
+        // ignore storage errors
+    }
+    return 'auto';
+}
+
+export function getEffectiveLang(cfg = null) {
+    const saved = getSavedLanguagePreference();
+    const layoutDefault = String(cfg?.ui_layout?.default_language || 'auto').trim().toLowerCase();
+    const chosen = saved !== 'auto' ? saved : (layoutDefault !== 'auto' ? layoutDefault : 'auto');
+    if (chosen !== 'auto') return chosen;
+    return String(navigator.language || 'en').split('-')[0].toLowerCase() || 'en';
+}
+
+export function pickI18n(baseValue, i18nMap, lang = activeLang) {
+    if (i18nMap && typeof i18nMap === 'object') {
+        const full = String(lang || activeLang || '').toLowerCase();
+        const short = full.split('-')[0];
+        if (full && typeof i18nMap[full] === 'string' && i18nMap[full].trim()) {
+            return i18nMap[full];
+        }
+        if (short && typeof i18nMap[short] === 'string' && i18nMap[short].trim()) {
+            return i18nMap[short];
+        }
+    }
+    return baseValue || '';
+}
+
+export async function initTranslations(langOverride = null, uiLayout = null) {
+    const load = async (requested) => {
+        const rawLang = String(requested || getEffectiveLang(uiLayout ? { ui_layout: uiLayout } : null)).toLowerCase();
+        activeLang = rawLang || 'en';
+        const shortLang = rawLang.split('-')[0];
+        const fileLang = SUPPORTED_LANGS.includes(shortLang) ? shortLang : 'en';
+        let loaded = {};
+        try {
+            const res = await fetch(`./assets/translations/${fileLang}.json`);
+            if (res.ok) {
+                loaded = await res.json();
+            } else {
+                const fallback = await fetch('./assets/translations/en.json');
+                if (fallback.ok) loaded = await fallback.json();
             }
+        } catch (err) {
             try {
                 const fallback = await fetch('./assets/translations/en.json');
-                if (fallback.ok) {
-                    translations = await fallback.json();
-                }
-            } catch (err) {
-                console.error('Failed to load fallback translations:', err);
+                if (fallback.ok) loaded = await fallback.json();
+            } catch (err2) {
+                console.error('Failed to load fallback translations:', err2);
             }
-            return translations;
-        })();
+        }
+
+        const customStrings = uiLayout?.launcher_strings;
+        if (customStrings && typeof customStrings === 'object') {
+            const overridesFull = customStrings[rawLang];
+            const overridesShort = customStrings[shortLang];
+            if (overridesShort && typeof overridesShort === 'object') {
+                loaded = { ...loaded, ...overridesShort };
+            }
+            if (overridesFull && typeof overridesFull === 'object') {
+                loaded = { ...loaded, ...overridesFull };
+            }
+        }
+
+        translations = loaded;
+        return translations;
+    };
+
+    if (langOverride !== null || uiLayout !== null) {
+        translationsPromise = load(langOverride);
+        return translationsPromise;
+    }
+
+    if (!translationsPromise) {
+        translationsPromise = load(null);
     }
     return translationsPromise;
+}
+
+export async function setLauncherLanguage(pref, cfg = null) {
+    const clean = String(pref || 'auto').trim().toLowerCase() || 'auto';
+    try {
+        localStorage.setItem('cc_lang', clean);
+    } catch (_) {
+        // ignore storage errors
+    }
+    const targetLang = clean === 'auto' ? getEffectiveLang(cfg) : clean;
+    await initTranslations(targetLang, cfg?.ui_layout || null);
+    window.dispatchEvent(new CustomEvent('language-changed', { detail: { lang: activeLang, pref: clean } }));
+    return activeLang;
 }
 
 // Kick off asynchronous translation loading immediately
@@ -738,7 +807,13 @@ export function resolveBackgroundUrl(account, instance, cfg) {
         return instance.background;
     }
 
-    // 4. Global config background fallback if configured
+    // 4. UI Studio global theme background image
+    const themeBg = cfg?.ui_layout?.theme?.bg_image;
+    if (themeBg && httpPattern.test(themeBg)) {
+        return themeBg;
+    }
+
+    // 5. Legacy global config background fallback if configured
     if (cfg?.background && httpPattern.test(cfg.background)) {
         return cfg.background;
     }

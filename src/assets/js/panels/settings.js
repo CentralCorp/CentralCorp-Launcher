@@ -27,6 +27,9 @@ import {
     Slider,
     showLoadingOverlay,
     hideLoadingOverlay,
+    getSavedLanguagePreference,
+    getEffectiveLang,
+    setLauncherLanguage,
     t,
 } from '../utils.js';
 import {
@@ -893,25 +896,61 @@ class Settings {
             }
         });
 
-        document.getElementById('accounts-tab').innerHTML = `<i class="fas fa-user"></i><span>${escapeHtml(t('accounts'))}</span>`;
-        document.getElementById('ram-tab').innerHTML = `<i class="fab fa-java"></i><span>${escapeHtml(t('ram_settings'))}</span>`;
-        document.getElementById('launch-tab').innerHTML = `<i class="fas fa-rocket"></i><span>${escapeHtml(t('launcher_loading'))}</span>`;
-        document.getElementById('mods-tab').innerHTML = `<i class="fas fa-puzzle-piece"></i><span>${escapeHtml(t('optional_mods'))}</span>`;
-        document.getElementById('skin-tab').innerHTML = `<i class="fas fa-tshirt"></i><span>${escapeHtml(t('skin'))}</span>`;
-        document.getElementById('save-tab').innerHTML = `<i class="fas fa-save"></i><span>${escapeHtml(t('save'))}</span>`;
+        this.refreshLocalizedTexts();
+        this.initLanguageSelector();
+    }
 
-        document.getElementById('add-account-btn').innerHTML = `<i class="fas fa-plus"></i> <span>${escapeHtml(t('add_account'))}</span>`;
-        document.getElementById('ram-title').textContent = t('ram_settings');
-        document.getElementById('ram-info').innerHTML = t('ram_detailed_info');
-        document.getElementById('total-ram').textContent = t('total_ram');
-        document.getElementById('free-ram').textContent = t('free_ram');
-        document.getElementById('launch-title').textContent = t('launcher_loading');
-        document.getElementById('close-launcher-text').textContent = t('close_launcher');
-        document.getElementById('close-all-text').textContent = t('close_all');
-        document.getElementById('open-launcher-text').textContent = t('open_launcher');
-        document.getElementById('mods-title').textContent = t('optional_mods');
-        document.getElementById('mods-info').innerHTML = t('mods_detailed_info');
-        document.getElementById('skin-title').textContent = t('skin');
+    refreshLocalizedTexts() {
+        const setHtml = (id, iconCls, label) => {
+            const node = document.getElementById(id);
+            if (node) node.innerHTML = `<i class="${iconCls}"></i><span>${escapeHtml(label)}</span>`;
+        };
+        setHtml('accounts-tab', 'fas fa-user', t('accounts'));
+        setHtml('ram-tab', 'fab fa-java', t('ram_settings'));
+        setHtml('launch-tab', 'fas fa-rocket', t('launcher_loading'));
+        setHtml('mods-tab', 'fas fa-puzzle-piece', t('optional_mods'));
+        setHtml('skin-tab', 'fas fa-tshirt', t('skin'));
+        const langLabel = t('language') !== 'language' ? t('language') : 'Langue';
+        setHtml('lang-tab', 'fas fa-globe', langLabel);
+        setHtml('save-tab', 'fas fa-save', t('save'));
+
+        const addAccBtn = document.getElementById('add-account-btn');
+        if (addAccBtn) addAccBtn.innerHTML = `<i class="fas fa-plus"></i> <span>${escapeHtml(t('add_account'))}</span>`;
+        const ramTitle = document.getElementById('ram-title');
+        if (ramTitle) ramTitle.textContent = t('ram_settings');
+        const ramInfo = document.getElementById('ram-info');
+        if (ramInfo) ramInfo.innerHTML = t('ram_detailed_info');
+        const totalRam = document.getElementById('total-ram');
+        if (totalRam) totalRam.textContent = t('total_ram');
+        const freeRam = document.getElementById('free-ram');
+        if (freeRam) freeRam.textContent = t('free_ram');
+        const launchTitle = document.getElementById('launch-title');
+        if (launchTitle) launchTitle.textContent = t('launcher_loading');
+        const closeLauncherText = document.getElementById('close-launcher-text');
+        if (closeLauncherText) closeLauncherText.textContent = t('close_launcher');
+        const closeAllText = document.getElementById('close-all-text');
+        if (closeAllText) closeAllText.textContent = t('close_all');
+        const openLauncherText = document.getElementById('open-launcher-text');
+        if (openLauncherText) openLauncherText.textContent = t('open_launcher');
+        const modsTitle = document.getElementById('mods-title');
+        if (modsTitle) modsTitle.textContent = t('optional_mods');
+        const modsInfo = document.getElementById('mods-info');
+        if (modsInfo) modsInfo.innerHTML = t('mods_detailed_info');
+        const skinTitle = document.getElementById('skin-title');
+        if (skinTitle) skinTitle.textContent = t('skin');
+        const langTitle = document.getElementById('lang-title');
+        if (langTitle) langTitle.textContent = t('language') !== 'language' ? t('language') : 'Langue / Language';
+        const langInfo = document.getElementById('lang-info');
+        if (langInfo) langInfo.textContent = t('language_desc') !== 'language_desc' ? t('language_desc') : 'Choisissez la langue du launcher (automatique selon votre PC par défaut).';
+
+        const classicBtn = document.getElementById('skinModelClassicBtn');
+        const slimBtn = document.getElementById('skinModelSlimBtn');
+        const rotateHint = document.getElementById('skinRotateHint');
+        const capesTitle = document.getElementById('capesSectionTitle');
+        if (classicBtn) classicBtn.textContent = t('skin_model_classic');
+        if (slimBtn) slimBtn.textContent = t('skin_model_slim');
+        if (rotateHint) rotateHint.textContent = t('skin_drag_rotate');
+        if (capesTitle) capesTitle.innerHTML = `<i class="fas fa-award"></i><span>${escapeHtml(t('official_capes'))}</span>`;
 
         const dropzoneText = document.getElementById('dropzone-text');
         if (dropzoneText) dropzoneText.textContent = t('dropzone_drag');
@@ -921,6 +960,53 @@ class Settings {
         if (dropzoneReq) dropzoneReq.textContent = t('dropzone_requirements');
         const dropzoneHoverSpan = document.querySelector('.dropzone-hover-state span');
         if (dropzoneHoverSpan) dropzoneHoverSpan.textContent = t('dropzone_drop');
+    }
+
+    initLanguageSelector() {
+        const select = document.getElementById('language-select');
+        if (!select || select.dataset.ccBound === '1') return;
+        select.dataset.ccBound = '1';
+
+        const builtin = [
+            { code: 'fr', name: 'Français' },
+            { code: 'en', name: 'English' },
+            { code: 'es', name: 'Español' },
+            { code: 'de', name: 'Deutsch' },
+            { code: 'ru', name: 'Русский' },
+        ];
+        const layoutLangs = Array.isArray(this.config?.ui_layout?.languages) && this.config.ui_layout.languages.length
+            ? this.config.ui_layout.languages
+            : builtin;
+
+        const seen = new Set();
+        select.innerHTML = '';
+
+        const autoOpt = document.createElement('option');
+        autoOpt.value = 'auto';
+        const sysLang = (navigator.language || 'en').split('-')[0].toUpperCase();
+        autoOpt.textContent = `Auto (${sysLang})`;
+        select.appendChild(autoOpt);
+
+        layoutLangs.forEach((l) => {
+            if (!l || !l.code) return;
+            const code = String(l.code).toLowerCase();
+            if (seen.has(code)) return;
+            seen.add(code);
+            const opt = document.createElement('option');
+            opt.value = code;
+            opt.textContent = l.name || code.toUpperCase();
+            select.appendChild(opt);
+        });
+
+        const currentPref = getSavedLanguagePreference();
+        select.value = (currentPref === 'auto' || seen.has(currentPref)) ? currentPref : 'auto';
+        if (select.value !== currentPref && currentPref !== 'auto') {
+            select.value = getEffectiveLang(this.config);
+        }
+
+        select.addEventListener('change', async () => {
+            await setLauncherLanguage(select.value, this.config);
+        });
     }
 
     async initSettingsDefault() {

@@ -25,6 +25,7 @@ import {
     updatePlayButtonState,
     resolveModsUrlForInstance,
     syncOptionalModsForAccount,
+    pickI18n,
     t,
 } from '../utils.js';
 import {
@@ -253,7 +254,8 @@ class Home {
             }
         }
         if (popoverHeaderEl) {
-            popoverHeaderEl.textContent = popoverCfg.header_text || t('select_instance');
+            const locHeader = pickI18n(popoverCfg.header_text, popoverCfg.header_text_i18n);
+            popoverHeaderEl.textContent = locHeader || t('select_instance');
         }
 
         // Render instance cards in popover

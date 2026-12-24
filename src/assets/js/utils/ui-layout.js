@@ -74,6 +74,7 @@ const DEFAULT_SYSTEM_ICONS = {
     settings_launch_tab: 'play',
     settings_mods_tab: 'layers',
     settings_skin_tab: 'sparkles',
+    settings_lang_tab: 'globe',
     settings_save_tab: 'save',
     settings_add_account_btn: 'user',
 };
@@ -104,6 +105,8 @@ const LOGIN_SELECTOR_MAP = {
     login_azuriom_form: '#azuriom-auth-section',
     login_button: '#login-btn',
     login_microsoft_section: '#microsoft-auth-section',
+    login_forgot_link: '#password-reset-link',
+    login_register_link: '#new-user-link',
 };
 
 const SETTINGS_SELECTOR_MAP = {
@@ -113,13 +116,30 @@ const SETTINGS_SELECTOR_MAP = {
     settings_launch_tab: '#launch-tab',
     settings_mods_tab: '#mods-tab',
     settings_skin_tab: '#skin-tab',
+    settings_lang_tab: '#lang-tab',
     settings_save_tab: '#save-tab',
     settings_add_account_btn: '#add-account-btn',
     settings_accounts_panel: { selector: '.panel.settings .tabs-settings-content', index: 0 },
+    settings_ram_title: '#ram-title',
+    settings_ram_info: '#ram-info',
+    settings_ram_slider: '.panel.settings .memory-slider',
+    settings_ram_stats: '.panel.settings .ram-info-block',
     settings_ram_panel: { selector: '.panel.settings .tabs-settings-content', index: 1 },
+    settings_launch_title: '#launch-title',
+    settings_launch_options: '.panel.settings .launch-options-container',
     settings_launch_panel: { selector: '.panel.settings .tabs-settings-content', index: 2 },
+    settings_mods_title: '#mods-title',
+    settings_mods_info: '#mods-info',
+    settings_mods_list: '#mods-list',
     settings_mods_panel: { selector: '.panel.settings .tabs-settings-content', index: 3 },
+    settings_skin_title: '#skin-title',
+    settings_skin_viewer: '.panel.settings .skin-preview-container',
+    settings_skin_dropzone: '#skinUploadContainer',
+    settings_capes_section: '#capesSection',
     settings_skin_panel: { selector: '.panel.settings .tabs-settings-content', index: 4 },
+    settings_lang_title: '#lang-title',
+    settings_lang_selector: '#lang-selector-card',
+    settings_lang_panel: { selector: '.panel.settings .tabs-settings-content', index: 5 },
 };
 
 const NON_HIDEABLE_IDS = new Set([
@@ -129,11 +149,45 @@ const NON_HIDEABLE_IDS = new Set([
     'login_azuriom_form',
     'login_button',
     'login_microsoft_section',
+    'login_forgot_link',
+    'login_register_link',
     'settings_accounts_tab',
+    'settings_lang_tab',
     'settings_save_tab',
+    'settings_lang_selector',
+    'settings_lang_panel',
 ]);
 
 let dropdownDismissBound = false;
+let currentUiLang = 'en';
+
+function resolveActiveUiLang(layout) {
+    try {
+        const saved = localStorage.getItem('cc_lang');
+        if (saved && saved.trim() && saved.trim().toLowerCase() !== 'auto') {
+            return saved.trim().toLowerCase();
+        }
+    } catch (_) {
+        // ignore storage errors
+    }
+    const def = String(layout?.default_language || 'auto').trim().toLowerCase();
+    if (def && def !== 'auto') return def;
+    return String(navigator.language || 'en').split('-')[0].toLowerCase() || 'en';
+}
+
+function pickI18nLocal(baseValue, i18nMap) {
+    if (i18nMap && typeof i18nMap === 'object') {
+        const full = currentUiLang.toLowerCase();
+        const short = full.split('-')[0];
+        if (full && typeof i18nMap[full] === 'string' && i18nMap[full].trim()) {
+            return i18nMap[full];
+        }
+        if (short && typeof i18nMap[short] === 'string' && i18nMap[short].trim()) {
+            return i18nMap[short];
+        }
+    }
+    return baseValue || '';
+}
 
 export function safeHttpUrl(raw) {
     if (typeof raw !== 'string') return '';
@@ -304,40 +358,83 @@ function hexToRgba(hex, alpha) {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function applyTheme(theme = {}) {
+function darkenHex(hex, amount = 0.16) {
+    if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
+    const f = Math.max(0, Math.min(1, 1 - amount));
+    const r = Math.round(parseInt(hex.slice(1, 3), 16) * f);
+    const g = Math.round(parseInt(hex.slice(3, 5), 16) * f);
+    const b = Math.round(parseInt(hex.slice(5, 7), 16) * f);
+    return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function applyTheme(theme = {}, hasBackdropNavbar = false) {
     const root = document.documentElement;
     if (theme.accent_color && /^#[0-9a-fA-F]{6}$/.test(theme.accent_color)) {
         root.style.setProperty('--accent-color', theme.accent_color);
+        const dark = darkenHex(theme.accent_color, 0.16);
         const glow = hexToRgba(theme.accent_color, 0.4);
         const subtle = hexToRgba(theme.accent_color, 0.15);
         const borderAccent = hexToRgba(theme.accent_color, 0.3);
+        if (dark) root.style.setProperty('--accent-color-dark', dark);
         if (glow) root.style.setProperty('--accent-color-glow', glow);
         if (subtle) root.style.setProperty('--accent-color-subtle', subtle);
         if (borderAccent) root.style.setProperty('--border-accent', borderAccent);
     }
     if (theme.bg_color) root.style.setProperty('--bg-primary', theme.bg_color);
-    if (theme.card_bg) root.style.setProperty('--bg-card', theme.card_bg);
+    if (theme.card_bg) {
+        root.style.setProperty('--bg-card', theme.card_bg);
+        root.style.setProperty('--cc-card-bg', theme.card_bg);
+    } else {
+        root.style.removeProperty('--cc-card-bg');
+    }
     if (theme.card_border) root.style.setProperty('--border-subtle', theme.card_border);
     if (theme.text_primary) root.style.setProperty('--text-primary', theme.text_primary);
     if (theme.text_secondary) root.style.setProperty('--text-secondary', theme.text_secondary);
-    if (theme.border_radius !== undefined) root.style.setProperty('--radius-md', `${clamp(theme.border_radius, 0, 48)}px`);
+    if (theme.border_radius !== undefined) {
+        const r = clamp(theme.border_radius, 0, 48);
+        root.style.setProperty('--radius-md', `${r}px`);
+        root.style.setProperty('--radius-sm', `${Math.max(0, Math.round(r * 0.67))}px`);
+        root.style.setProperty('--radius-lg', `${Math.round(r * 1.33)}px`);
+    }
     if (theme.glass_blur !== undefined) root.style.setProperty('--cc-glass-blur', `${clamp(theme.glass_blur, 0, 32)}px`);
     if (theme.sidebar_width !== undefined) root.style.setProperty('--cc-sidebar-width', `${clamp(theme.sidebar_width, 48, 140)}px`);
     if (theme.font_family && FONT_STACKS[theme.font_family]) {
-        document.body.style.fontFamily = FONT_STACKS[theme.font_family];
+        const stack = FONT_STACKS[theme.font_family];
+        root.style.setProperty('--cc-font-family', stack);
+        document.body.style.fontFamily = stack;
     }
 
     const pos = ['left', 'right', 'top', 'bottom', 'none'].includes(theme.sidebar_position)
         ? theme.sidebar_position
         : 'left';
-    document.body.classList.remove('cc-sidebar-right', 'cc-sidebar-top', 'cc-sidebar-bottom', 'cc-sidebar-none');
+    document.body.classList.remove('cc-sidebar-right', 'cc-sidebar-top', 'cc-sidebar-bottom', 'cc-sidebar-none', 'cc-sidebar-backdrop-managed');
     if (pos !== 'left') {
         document.body.classList.add(`cc-sidebar-${pos}`);
+    }
+    if (hasBackdropNavbar) {
+        document.body.classList.add('cc-sidebar-backdrop-managed');
     }
 
     const sidebar = document.querySelector('.sidebar');
     if (sidebar) {
-        if (pos === 'left' || pos === 'right') {
+        if (hasBackdropNavbar) {
+            // Visual background/border/blur is provided by the movable/deletable home_navbar backdrop block.
+            sidebar.style.background = 'transparent';
+            sidebar.style.border = '0';
+            const w = clamp(theme.sidebar_width ?? 72, 48, 140);
+            if (pos === 'left' || pos === 'right') {
+                sidebar.style.width = `${w}px`;
+                sidebar.style.minWidth = `${w}px`;
+                sidebar.style.height = '100%';
+            } else if (pos === 'top' || pos === 'bottom') {
+                sidebar.style.width = '100%';
+                sidebar.style.minWidth = '0';
+                sidebar.style.height = `${Math.min(w, 92)}px`;
+            } else {
+                sidebar.style.width = '0';
+                sidebar.style.minWidth = '0';
+            }
+        } else if (pos === 'left' || pos === 'right') {
             const w = clamp(theme.sidebar_width ?? 72, 48, 140);
             sidebar.style.width = `${w}px`;
             sidebar.style.minWidth = `${w}px`;
@@ -387,7 +484,8 @@ function resolveButtonDisplay(item, fallbackText = '') {
 
     const showIcon = (mode === 'icon' || mode === 'both') && hasAnyIcon;
     const showText = mode === 'text' || mode === 'both' || !showIcon;
-    const text = item.text || fallbackText || item.label || '';
+    const localizedText = pickI18nLocal(item.text, item.text_i18n);
+    const text = localizedText || fallbackText || item.label || '';
     return { iconName, iconUrl, showIcon, showText, text };
 }
 
@@ -412,7 +510,7 @@ function populateButtonNode(btn, item, fallbackText = '', includeChevron = false
             btn.appendChild(chev);
         }
     }
-    const tip = (item.content && item.content.tooltip) || text;
+    const tip = pickI18nLocal(item.content?.tooltip, item.content?.tooltip_i18n) || text;
     if (tip) btn.title = tip;
 }
 
@@ -466,25 +564,28 @@ function buildCustomElementNode(item, theme, handlers) {
     if (item.type === 'text') {
         const p = document.createElement('div');
         p.className = 'cc-custom-el-body';
-        p.textContent = item.text || '';
+        p.textContent = pickI18nLocal(item.text, item.text_i18n);
         node.appendChild(p);
     } else if (item.type === 'card') {
-        if (item.text) {
+        const titleTxt = pickI18nLocal(item.text, item.text_i18n);
+        const subTxt = pickI18nLocal(content.subtitle, content.subtitle_i18n);
+        const bodyTxt = pickI18nLocal(content.body, content.body_i18n);
+        if (titleTxt) {
             const title = document.createElement('h3');
             title.className = 'cc-custom-el-title';
-            title.textContent = item.text;
+            title.textContent = titleTxt;
             node.appendChild(title);
         }
-        if (content.subtitle) {
+        if (subTxt) {
             const sub = document.createElement('p');
             sub.className = 'cc-custom-el-subtitle';
-            sub.textContent = content.subtitle;
+            sub.textContent = subTxt;
             node.appendChild(sub);
         }
-        if (content.body) {
+        if (bodyTxt) {
             const body = document.createElement('p');
             body.className = 'cc-custom-el-body';
-            body.textContent = content.body;
+            body.textContent = bodyTxt;
             node.appendChild(body);
         }
     } else if (item.type === 'image') {
@@ -592,8 +693,11 @@ function buildCustomElementNode(item, theme, handlers) {
             const speed = clamp(content.scroll_speed ?? 18, 5, 60);
             marquee.style.setProperty('--cc-advert-duration', `${speed}s`);
         }
-        marquee.textContent = item.text || '';
+        marquee.textContent = pickI18nLocal(item.text, item.text_i18n);
         node.appendChild(marquee);
+    } else if (item.type === 'backdrop') {
+        // Pure glassmorphic navbar/container background block (no interactive children)
+        node.setAttribute('aria-hidden', 'true');
     } else if (item.type === 'divider') {
         const line = document.createElement('div');
         line.className = 'cc-custom-el-divider-line';
@@ -601,8 +705,9 @@ function buildCustomElementNode(item, theme, handlers) {
         node.appendChild(line);
     }
 
-    if (content.tooltip) {
-        node.title = String(content.tooltip);
+    const localizedTip = pickI18nLocal(content.tooltip, content.tooltip_i18n);
+    if (localizedTip) {
+        node.title = String(localizedTip);
     }
 
     return node;
@@ -612,7 +717,7 @@ function applySystemButtonCustomization(target, item) {
     const c = item.content || {};
     const hasCustomIcon = Boolean((c.icon && c.icon !== DEFAULT_SYSTEM_ICONS[item.id]) || safeHttpUrl(c.icon_url || ''));
     const hasCustomMode = c.icon_mode && c.icon_mode !== 'default';
-    const hasCustomText = Boolean(item.text);
+    const hasCustomText = Boolean(pickI18nLocal(item.text, item.text_i18n));
 
     if (!hasCustomIcon && !hasCustomMode && !hasCustomText) {
         return;
@@ -633,7 +738,8 @@ function applySystemButtonCustomization(target, item) {
         populateButtonNode(target, item, 'Connexion', false);
     } else if (item.id === 'login_header') {
         const titleEl = target.querySelector('#login-title');
-        if (titleEl && item.text) titleEl.textContent = item.text;
+        const locTitle = pickI18nLocal(item.text, item.text_i18n);
+        if (titleEl && locTitle) titleEl.textContent = locTitle;
         const iconEl = target.querySelector('#login-header-icon');
         if (iconEl && (hasCustomIcon || hasCustomMode)) {
             const { iconName, iconUrl, showIcon } = resolveButtonDisplay(item, '');
@@ -654,11 +760,27 @@ function applySystemButtonCustomization(target, item) {
             populateButtonNode(msBtn, item, 'Microsoft', false);
         }
     } else if (
+        item.id === 'login_forgot_link' ||
+        item.id === 'login_register_link' ||
+        item.id === 'settings_ram_title' ||
+        item.id === 'settings_ram_info' ||
+        item.id === 'settings_launch_title' ||
+        item.id === 'settings_mods_title' ||
+        item.id === 'settings_mods_info' ||
+        item.id === 'settings_skin_title' ||
+        item.id === 'settings_lang_title'
+    ) {
+        const locText = pickI18nLocal(item.text, item.text_i18n);
+        if (locText) {
+            target.textContent = locText;
+        }
+    } else if (
         item.id === 'settings_accounts_tab' ||
         item.id === 'settings_ram_tab' ||
         item.id === 'settings_launch_tab' ||
         item.id === 'settings_mods_tab' ||
         item.id === 'settings_skin_tab' ||
+        item.id === 'settings_lang_tab' ||
         item.id === 'settings_save_tab' ||
         item.id === 'settings_add_account_btn'
     ) {
@@ -695,6 +817,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
         const target = resolveTargetNode(spec);
         if (!target) return;
 
+        const wasUserHidden = target.dataset.ccUserHidden === '1';
         const isUserHidden = !NON_HIDEABLE_IDS.has(item.id) && item.hideable && item.visible === false;
         if (isUserHidden) {
             target.dataset.ccUserHidden = '1';
@@ -706,13 +829,19 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                 if (target.style.display === 'none') {
                     target.style.removeProperty('display');
                 }
+            } else if (item.id === 'settings_mods_tab') {
+                // Keep vanilla/modded visibility controlled by updateModsTabVisibility()
+                if (wasUserHidden) {
+                    target.style.removeProperty('display');
+                }
             } else if (!item.id.endsWith('_panel')) {
                 target.style.removeProperty('display');
             }
         }
 
-        if (item.content?.tooltip) {
-            target.title = String(item.content.tooltip);
+        const sysTip = pickI18nLocal(item.content?.tooltip, item.content?.tooltip_i18n);
+        if (sysTip) {
+            target.title = String(sysTip);
         }
 
         applySystemButtonCustomization(target, item);
@@ -789,7 +918,7 @@ function buildCustomPages(customPages, theme, handlers, explicitNav, homeElement
             const navBtn = document.createElement('button');
             navBtn.type = 'button';
             navBtn.className = 'cc-custom-nav-btn';
-            navBtn.title = page.title || 'Page';
+            navBtn.title = pickI18nLocal(page.title, page.title_i18n) || 'Page';
             navBtn.dataset.ccPageId = page.id;
             appendIconNode(navBtn, page.icon || 'file-text', '', 18);
             navBtn.addEventListener('click', () => handlers.openPage(page.id));
@@ -811,11 +940,12 @@ function buildCustomPages(customPages, theme, handlers, explicitNav, homeElement
         header.className = 'cc-static-page-header';
         const title = document.createElement('h2');
         title.className = 'cc-static-page-title';
-        title.textContent = page.title || 'Page';
+        title.textContent = pickI18nLocal(page.title, page.title_i18n) || 'Page';
         const backBtn = document.createElement('button');
         backBtn.type = 'button';
         backBtn.className = 'cc-static-page-back';
-        backBtn.textContent = '← Accueil';
+        const backLabels = { fr: '← Accueil', en: '← Home', es: '← Inicio', de: '← Startseite', ru: '← Главная' };
+        backBtn.textContent = backLabels[currentUiLang.split('-')[0]] || backLabels.en;
         backBtn.addEventListener('click', () => handlers.openPage('home'));
         header.appendChild(title);
         header.appendChild(backBtn);
@@ -844,8 +974,15 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
     const layout = config && config.ui_layout;
     if (!layout || typeof layout !== 'object' || layout.version !== 1) return;
 
+    currentUiLang = resolveActiveUiLang(layout);
+
+    const homeEls = Array.isArray(layout.elements?.home) ? layout.elements.home : [];
+    const hasBackdropNavbar = Boolean(
+        layout.explicit_nav || homeEls.some((i) => i && i.type === 'backdrop')
+    );
+
     const theme = layout.theme || {};
-    applyTheme(theme);
+    applyTheme(theme, hasBackdropNavbar);
 
     if (!dropdownDismissBound) {
         dropdownDismissBound = true;
@@ -891,34 +1028,47 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
 
     const handlers = { openExternalUrl, openPage };
 
-    document.querySelectorAll('.cc-custom-layer').forEach((n) => n.remove());
+    document.querySelectorAll('.cc-custom-layer, .cc-backdrop-layer').forEach((n) => n.remove());
 
-    const homeHost = document.querySelector('.panel.home .home-content');
-    let homeLayer = null;
-    if (homeHost && Array.isArray(layout.elements?.home) && layout.elements.home.some((i) => i && i.type !== 'system')) {
-        homeLayer = document.createElement('div');
-        homeLayer.className = 'cc-custom-layer';
-        homeHost.appendChild(homeLayer);
-    }
+    const makeLayers = (host, items) => {
+        if (!host || !Array.isArray(items)) return { custom: null, backdrop: null };
+        let backdrop = null;
+        if (items.some((i) => i && i.type === 'backdrop' && i.visible !== false)) {
+            backdrop = document.createElement('div');
+            backdrop.className = 'cc-backdrop-layer';
+            host.insertBefore(backdrop, host.firstChild);
+        }
+        let custom = null;
+        if (items.some((i) => i && i.type !== 'system' && i.type !== 'backdrop')) {
+            custom = document.createElement('div');
+            custom.className = 'cc-custom-layer';
+            host.appendChild(custom);
+        }
+        return { custom, backdrop };
+    };
 
-    const loginHost = document.querySelector('.panel.login .login-content');
-    let loginLayer = null;
-    if (loginHost && Array.isArray(layout.elements?.login) && layout.elements.login.some((i) => i && i.type !== 'system')) {
-        loginLayer = document.createElement('div');
-        loginLayer.className = 'cc-custom-layer';
-        loginHost.appendChild(loginLayer);
-    }
+    const homeLayers = makeLayers(document.querySelector('.panel.home .home-content'), layout.elements?.home);
+    const loginLayers = makeLayers(document.querySelector('.panel.login .login-content'), layout.elements?.login);
+    const settingsLayers = makeLayers(document.querySelector('.panel.settings .settings-content'), layout.elements?.settings);
 
-    const settingsHost = document.querySelector('.panel.settings .settings-content');
-    let settingsLayer = null;
-    if (settingsHost && Array.isArray(layout.elements?.settings) && layout.elements.settings.some((i) => i && i.type !== 'system')) {
-        settingsLayer = document.createElement('div');
-        settingsLayer.className = 'cc-custom-layer';
-        settingsHost.appendChild(settingsLayer);
-    }
+    const applyScreen = (items, selectorMap, layers) => {
+        if (!Array.isArray(items)) return;
+        const nonBackdrop = [];
+        items.forEach((item) => {
+            if (item && item.type === 'backdrop') {
+                if (item.visible !== false && layers.backdrop) {
+                    const node = buildCustomElementNode(item, theme, handlers);
+                    if (node) layers.backdrop.appendChild(node);
+                }
+            } else {
+                nonBackdrop.push(item);
+            }
+        });
+        applySystemElements(nonBackdrop, selectorMap, theme, layers.custom, handlers);
+    };
 
-    applySystemElements(layout.elements?.home, HOME_SELECTOR_MAP, theme, homeLayer, handlers);
-    applySystemElements(layout.elements?.login, LOGIN_SELECTOR_MAP, theme, loginLayer, handlers);
-    applySystemElements(layout.elements?.settings, SETTINGS_SELECTOR_MAP, theme, settingsLayer, handlers);
+    applyScreen(layout.elements?.home, HOME_SELECTOR_MAP, homeLayers);
+    applyScreen(layout.elements?.login, LOGIN_SELECTOR_MAP, loginLayers);
+    applyScreen(layout.elements?.settings, SETTINGS_SELECTOR_MAP, settingsLayers);
     buildCustomPages(layout.custom_pages, theme, handlers, Boolean(layout.explicit_nav), layout.elements?.home);
 }

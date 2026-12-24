@@ -76,8 +76,19 @@ class Launcher {
         const savedCloseBehavior = launcherRec?.value?.launcher?.close || 'close-launcher';
         setCloseBehavior(savedCloseBehavior).catch(() => {});
 
+        await initTranslations(null, this.config?.ui_layout || null);
         await this.createPanels(Login, Home, Settings);
         applyUiLayout(this.config, { openExternalUrl });
+        window.addEventListener('language-changed', () => {
+            this.panelInstances?.settings?.refreshLocalizedTexts?.();
+            applyUiLayout(this.config, { openExternalUrl });
+            this.panelInstances?.settings?.updateModsTabVisibility?.();
+            this.panelInstances?.home?.setStaticTexts?.();
+            this.panelInstances?.home?.renderInstanceSelector?.();
+            this.panelInstances?.login?.setStaticTexts?.();
+            this.panelInstances?.login?.configureAuthMode?.();
+            this.panelInstances?.login?.setupExternalLinks?.(this.config?.azauth);
+        });
         this.bindStateEvents();
         await this.getAccounts();
         this.initDiscordRPC();
@@ -424,11 +435,33 @@ class Launcher {
     }
 
     updateBackground(account) {
+        const theme = this.config?.ui_layout?.theme || {};
         const finalBgUrl = resolveBackgroundUrl(account, this.activeInstance, this.config);
-        if (this._currentBgUrl === finalBgUrl) {
+        const overlayOpacity = Number.isFinite(Number(theme.bg_overlay_opacity))
+            ? Math.max(0, Math.min(0.95, Number(theme.bg_overlay_opacity)))
+            : 0.4;
+        const bgColor = (typeof theme.bg_color === 'string' && theme.bg_color.trim())
+            ? theme.bg_color.trim()
+            : '#0e1015';
+
+        try {
+            localStorage.setItem('cc_last_theme', JSON.stringify({
+                bg_image: /^https?:\/\//i.test(finalBgUrl) ? finalBgUrl : '',
+                bg_color: bgColor,
+                bg_overlay_opacity: overlayOpacity,
+                accent_color: theme.accent_color || this.config?.accent_color || '#00bd7a',
+            }));
+        } catch (_) {
+            // Ignore storage errors
+        }
+
+        const bgValue = `linear-gradient(rgba(0, 0, 0, ${overlayOpacity}), rgba(0, 0, 0, ${overlayOpacity})), url("${finalBgUrl}")`;
+        if (this._currentBgUrl === finalBgUrl && this._currentBgOverlay === overlayOpacity && this._currentBgColor === bgColor) {
             return;
         }
         this._currentBgUrl = finalBgUrl;
+        this._currentBgOverlay = overlayOpacity;
+        this._currentBgColor = bgColor;
 
         if (!document.getElementById('bg-transition-overlay')) {
             const overlay = document.createElement('div');
@@ -443,7 +476,7 @@ class Launcher {
         }
 
         const overlay = document.getElementById('bg-transition-overlay');
-        overlay.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), url("${finalBgUrl}")`;
+        overlay.style.backgroundImage = bgValue;
 
         requestAnimationFrame(() => {
             overlay.style.opacity = '1';
@@ -451,8 +484,8 @@ class Launcher {
 
         clearTimeout(this._bgSwapTimer);
         this._bgSwapTimer = setTimeout(() => {
-            document.body.style.backgroundColor = '#000000';
-            document.body.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), url("${finalBgUrl}")`;
+            document.body.style.backgroundColor = bgColor;
+            document.body.style.backgroundImage = bgValue;
             document.body.style.backgroundRepeat = 'no-repeat';
             document.body.style.backgroundPosition = 'center center';
             document.body.style.backgroundSize = 'cover';

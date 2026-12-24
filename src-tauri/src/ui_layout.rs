@@ -8,6 +8,8 @@ pub const MAX_TEXT_LENGTH: usize = 4000;
 pub const MAX_LABEL_LENGTH: usize = 120;
 pub const MAX_URL_LENGTH: usize = 1000;
 pub const MAX_MENU_ITEMS: usize = 15;
+pub const MAX_LANGUAGES: usize = 20;
+pub const MAX_STRING_OVERRIDES: usize = 120;
 
 const ALLOWED_FONTS: &[&str] = &[
     "Poppins",
@@ -71,7 +73,7 @@ const ALLOWED_ICONS: &[&str] = &[
 
 const ALLOWED_ICON_MODES: &[&str] = &["default", "icon", "text", "both"];
 const ALLOWED_DROPDOWN_DIRS: &[&str] = &["auto", "down", "up", "left", "right"];
-const ALLOWED_CUSTOM_TYPES: &[&str] = &["text", "image", "video", "button", "dropdown", "advert", "card", "divider"];
+const ALLOWED_CUSTOM_TYPES: &[&str] = &["text", "image", "video", "button", "dropdown", "advert", "backdrop", "card", "divider"];
 const ALLOWED_WEIGHTS: &[&str] = &["", "400", "500", "600", "700", "800"];
 const ALLOWED_ALIGNS: &[&str] = &["left", "center", "right"];
 const ALLOWED_SHADOWS: &[&str] = &["", "none", "soft", "strong", "glow"];
@@ -93,6 +95,8 @@ const PROTECTED_LOGIN_IDS: &[(&str, bool)] = &[
     ("login_azuriom_form", false),
     ("login_button", false),
     ("login_microsoft_section", false),
+    ("login_forgot_link", false),
+    ("login_register_link", false),
 ];
 
 const PROTECTED_SETTINGS_IDS: &[(&str, bool)] = &[
@@ -102,13 +106,30 @@ const PROTECTED_SETTINGS_IDS: &[(&str, bool)] = &[
     ("settings_launch_tab", true),
     ("settings_mods_tab", true),
     ("settings_skin_tab", true),
+    ("settings_lang_tab", false),
     ("settings_save_tab", false),
     ("settings_add_account_btn", true),
     ("settings_accounts_panel", true),
+    ("settings_ram_title", true),
+    ("settings_ram_info", true),
+    ("settings_ram_slider", true),
+    ("settings_ram_stats", true),
     ("settings_ram_panel", true),
+    ("settings_launch_title", true),
+    ("settings_launch_options", true),
     ("settings_launch_panel", true),
+    ("settings_mods_title", true),
+    ("settings_mods_info", true),
+    ("settings_mods_list", true),
     ("settings_mods_panel", true),
+    ("settings_skin_title", true),
+    ("settings_skin_viewer", true),
+    ("settings_skin_dropzone", true),
+    ("settings_capes_section", true),
     ("settings_skin_panel", true),
+    ("settings_lang_title", true),
+    ("settings_lang_selector", false),
+    ("settings_lang_panel", false),
 ];
 
 /// Defense-in-depth sanitizer for `ui_layout` received from the panel or Azuriom plugin.
@@ -136,6 +157,22 @@ pub fn sanitize_optional(input: Option<&Value>) -> Option<Value> {
         MAX_LABEL_LENGTH,
     );
 
+    let languages = sanitize_languages(obj.get("languages").and_then(|v| v.as_array()));
+    let default_language = obj
+        .get("default_language")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_ascii_lowercase())
+        .map(|s| {
+            if s == "auto" {
+                "auto".to_string()
+            } else {
+                let code = sanitize_lang_code(&s);
+                if code.is_empty() { "auto".to_string() } else { code }
+            }
+        })
+        .unwrap_or_else(|| "auto".to_string());
+    let launcher_strings = sanitize_launcher_strings(obj.get("launcher_strings").and_then(|v| v.as_object()));
+
     let theme = sanitize_theme(obj.get("theme").and_then(|v| v.as_object()));
 
     let elements_obj = obj.get("elements").and_then(|v| v.as_object());
@@ -161,6 +198,9 @@ pub fn sanitize_optional(input: Option<&Value>) -> Option<Value> {
     Some(json!({
         "version": 1,
         "preset_name": preset_name,
+        "default_language": default_language,
+        "languages": languages,
+        "launcher_strings": launcher_strings,
         "theme": theme,
         "elements": {
             "home": home,
@@ -190,10 +230,12 @@ fn sanitize_theme(input: Option<&Map<String, Value>>) -> Value {
         input.and_then(|m| m.get("splash")).and_then(|v| v.as_str()).unwrap_or(""),
         255,
     );
+    let splash_i18n = sanitize_i18n_map(input.and_then(|m| m.get("splash_i18n")).and_then(|v| v.as_object()), 255);
     let splash_author = sanitize_plain_text(
         input.and_then(|m| m.get("splash_author")).and_then(|v| v.as_str()).unwrap_or(""),
         120,
     );
+    let splash_author_i18n = sanitize_i18n_map(input.and_then(|m| m.get("splash_author_i18n")).and_then(|v| v.as_object()), 120);
 
     json!({
         "accent_color": sanitize_color(input.and_then(|m| m.get("accent_color")), "#00bd7a"),
@@ -211,7 +253,9 @@ fn sanitize_theme(input: Option<&Map<String, Value>>) -> Value {
         "sidebar_width": clamp_i64(input.and_then(|m| m.get("sidebar_width")), 48, 140, 72),
         "sidebar_position": sidebar_position,
         "splash": splash,
+        "splash_i18n": splash_i18n,
         "splash_author": splash_author,
+        "splash_author_i18n": splash_author_i18n,
     })
 }
 
@@ -248,6 +292,7 @@ fn sanitize_page_elements(
                         "hideable": hideable,
                         "visible": visible,
                         "text": sanitize_plain_text(map.get("text").and_then(|v| v.as_str()).unwrap_or(""), MAX_LABEL_LENGTH),
+                        "text_i18n": sanitize_i18n_map(map.get("text_i18n").and_then(|v| v.as_object()), MAX_LABEL_LENGTH),
                         "layout": sanitize_layout(map.get("layout").and_then(|v| v.as_object()), true),
                         "style": sanitize_style(map.get("style").and_then(|v| v.as_object())),
                         "content": sanitize_content(map.get("content").and_then(|v| v.as_object()), "system"),
@@ -280,6 +325,7 @@ fn sanitize_page_elements(
                 "hideable": true,
                 "visible": map.get("visible").and_then(|v| v.as_bool()).unwrap_or(true),
                 "text": sanitize_plain_text(map.get("text").and_then(|v| v.as_str()).unwrap_or(""), MAX_TEXT_LENGTH),
+                "text_i18n": sanitize_i18n_map(map.get("text_i18n").and_then(|v| v.as_object()), MAX_TEXT_LENGTH),
                 "layout": sanitize_layout(map.get("layout").and_then(|v| v.as_object()), allow_system),
                 "style": sanitize_style(map.get("style").and_then(|v| v.as_object())),
                 "content": sanitize_content(map.get("content").and_then(|v| v.as_object()), &elem_type),
@@ -298,6 +344,7 @@ fn sanitize_page_elements(
                     "hideable": hideable,
                     "visible": true,
                     "text": "",
+                    "text_i18n": json!({}),
                     "layout": sanitize_layout(None, true),
                     "style": sanitize_style(None),
                     "content": sanitize_content(None, "system"),
@@ -339,6 +386,7 @@ fn sanitize_custom_pages(incoming: Option<&Vec<Value>>) -> Vec<Value> {
         pages.push(json!({
             "id": id,
             "title": if title.is_empty() { "Page".to_string() } else { title },
+            "title_i18n": sanitize_i18n_map(map.get("title_i18n").and_then(|v| v.as_object()), 60),
             "icon": icon,
             "order": clamp_i64(map.get("order"), 0, 99, pages.len() as i64),
             "bg_color": sanitize_color(map.get("bg_color"), ""),
@@ -509,7 +557,9 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
 
     json!({
         "subtitle": sanitize_plain_text(input.and_then(|m| m.get("subtitle")).and_then(|v| v.as_str()).unwrap_or(""), 300),
+        "subtitle_i18n": sanitize_i18n_map(input.and_then(|m| m.get("subtitle_i18n")).and_then(|v| v.as_object()), 300),
         "body": sanitize_plain_text(input.and_then(|m| m.get("body")).and_then(|v| v.as_str()).unwrap_or(""), MAX_TEXT_LENGTH),
+        "body_i18n": sanitize_i18n_map(input.and_then(|m| m.get("body_i18n")).and_then(|v| v.as_object()), MAX_TEXT_LENGTH),
         "url": url,
         "alt": sanitize_plain_text(input.and_then(|m| m.get("alt")).and_then(|v| v.as_str()).unwrap_or(""), 200),
         "object_fit": object_fit,
@@ -520,6 +570,7 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
         "icon_url": icon_url,
         "icon_mode": icon_mode,
         "tooltip": tooltip,
+        "tooltip_i18n": sanitize_i18n_map(input.and_then(|m| m.get("tooltip_i18n")).and_then(|v| v.as_object()), 200),
         "scroll": scroll,
         "scroll_speed": scroll_speed,
         "menu_dir": menu_dir,
@@ -535,6 +586,7 @@ fn sanitize_popover(input: &Map<String, Value>) -> Value {
         .map(|v| v.clamp(0, 32));
     json!({
         "header_text": sanitize_plain_text(input.get("header_text").and_then(|v| v.as_str()).unwrap_or(""), 80),
+        "header_text_i18n": sanitize_i18n_map(input.get("header_text_i18n").and_then(|v| v.as_object()), 80),
         "width": clamp_i64(input.get("width"), 200, 460, 290),
         "bg": sanitize_color(input.get("bg"), ""),
         "border_color": sanitize_color(input.get("border_color"), ""),
@@ -555,6 +607,112 @@ fn sanitize_popover(input: &Map<String, Value>) -> Value {
         "show_loader": input.get("show_loader").and_then(|v| v.as_bool()).unwrap_or(true),
         "show_dot": input.get("show_dot").and_then(|v| v.as_bool()).unwrap_or(true),
     })
+}
+
+fn default_languages() -> Vec<Value> {
+    vec![
+        json!({ "code": "fr", "name": "Français" }),
+        json!({ "code": "en", "name": "English" }),
+        json!({ "code": "es", "name": "Español" }),
+        json!({ "code": "de", "name": "Deutsch" }),
+        json!({ "code": "ru", "name": "Русский" }),
+    ]
+}
+
+fn sanitize_lang_code(raw: &str) -> String {
+    let clean = raw.trim().replace('_', "-").to_ascii_lowercase();
+    let bytes = clean.as_bytes();
+    if bytes.len() == 2 && bytes.iter().all(|b| b.is_ascii_lowercase()) {
+        return clean;
+    }
+    if bytes.len() == 5
+        && bytes[0..2].iter().all(|b| b.is_ascii_lowercase())
+        && bytes[2] == b'-'
+        && bytes[3..5].iter().all(|b| b.is_ascii_lowercase())
+    {
+        return clean;
+    }
+    String::new()
+}
+
+fn sanitize_languages(incoming: Option<&Vec<Value>>) -> Vec<Value> {
+    let Some(items) = incoming else {
+        return default_languages();
+    };
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for raw in items {
+        if out.len() >= MAX_LANGUAGES {
+            break;
+        }
+        let Some(map) = raw.as_object() else { continue };
+        let code = sanitize_lang_code(map.get("code").and_then(|v| v.as_str()).unwrap_or(""));
+        if code.is_empty() || seen.contains(&code) {
+            continue;
+        }
+        seen.insert(code.clone());
+        let name_raw = sanitize_plain_text(map.get("name").and_then(|v| v.as_str()).unwrap_or(""), 40);
+        let name = if name_raw.is_empty() { code.to_ascii_uppercase() } else { name_raw };
+        out.push(json!({ "code": code, "name": name }));
+    }
+    if out.is_empty() { default_languages() } else { out }
+}
+
+fn sanitize_i18n_map(incoming: Option<&Map<String, Value>>, max_len: usize) -> Value {
+    let Some(map) = incoming else {
+        return json!({});
+    };
+    let mut out = Map::new();
+    for (k, v) in map {
+        if out.len() >= MAX_LANGUAGES {
+            break;
+        }
+        let code = sanitize_lang_code(k);
+        if code.is_empty() {
+            continue;
+        }
+        if let Some(s) = v.as_str() {
+            let clean = sanitize_plain_text(s, max_len);
+            if !clean.is_empty() {
+                out.insert(code, Value::String(clean));
+            }
+        }
+    }
+    Value::Object(out)
+}
+
+fn sanitize_launcher_strings(incoming: Option<&Map<String, Value>>) -> Value {
+    let Some(map) = incoming else {
+        return json!({});
+    };
+    let mut out = Map::new();
+    for (lang_key, entries_val) in map {
+        if out.len() >= MAX_LANGUAGES {
+            break;
+        }
+        let code = sanitize_lang_code(lang_key);
+        let Some(entries) = entries_val.as_object() else { continue };
+        if code.is_empty() {
+            continue;
+        }
+        let mut clean_entries = Map::new();
+        for (str_key, val) in entries {
+            if clean_entries.len() >= MAX_STRING_OVERRIDES {
+                break;
+            }
+            let sk = sanitize_id(str_key);
+            if let Some(s) = val.as_str() {
+                let text = sanitize_plain_text(s, 300);
+                if !sk.is_empty() && !text.is_empty() {
+                    clean_entries.insert(sk, Value::String(text));
+                }
+            }
+        }
+        if !clean_entries.is_empty() {
+            out.insert(code, Value::Object(clean_entries));
+        }
+    }
+    Value::Object(out)
 }
 
 fn sanitize_menu_items(incoming: Option<&Vec<Value>>) -> Vec<Value> {
@@ -970,5 +1128,103 @@ mod tests {
         let mods_tab = settings.iter().find(|e| e["id"] == "settings_mods_tab").unwrap();
         assert_eq!(mods_tab["visible"], false, "settings_mods_tab is hideable");
         assert!(settings.iter().any(|e| e["id"] == "settings_accounts_panel"));
+    }
+
+    #[test]
+    fn test_sanitize_ui_layout_v4_backdrop_languages_settings_login() {
+        let payload = json!({
+            "version": 1,
+            "explicit_nav": true,
+            "preset_name": "Studio v4",
+            "default_language": "fr_FR",
+            "languages": [
+                { "code": "fr", "name": "Français" },
+                { "code": "jp", "name": "<b>日本語</b>" },
+                { "code": "invalid!!", "name": "Bad" }
+            ],
+            "launcher_strings": {
+                "fr": { "play": "Jouer !", "bad key!": "x" },
+                "jp": { "play": "<script>x</script>プレイ" }
+            },
+            "theme": {
+                "bg_image": "https://cdn.example.com/bg.png",
+                "splash": "Bienvenue",
+                "splash_i18n": { "en": "Welcome", "jp": "ようこそ" },
+                "splash_author_i18n": { "en": "<b>Admin</b>" }
+            },
+            "elements": {
+                "home": [
+                    {
+                        "id": "custom_nav_bg",
+                        "type": "backdrop",
+                        "label": "Custom Navbar",
+                        "layout": { "mode": "free", "x": 2.0, "y": 4.0, "w": 8.0, "h": 90.0, "z": 2 }
+                    }
+                ],
+                "login": [
+                    {
+                        "id": "login_forgot_link",
+                        "type": "system",
+                        "visible": false,
+                        "text": "Mot de passe ?",
+                        "text_i18n": { "en": "Forgot?" }
+                    },
+                    {
+                        "id": "login_register_link",
+                        "type": "system",
+                        "visible": false,
+                        "text_i18n": { "en": "No account?" }
+                    }
+                ],
+                "settings": [
+                    {
+                        "id": "settings_lang_tab",
+                        "type": "system",
+                        "visible": false
+                    },
+                    {
+                        "id": "settings_lang_selector",
+                        "type": "system",
+                        "visible": false
+                    },
+                    {
+                        "id": "settings_lang_panel",
+                        "type": "system",
+                        "visible": false
+                    }
+                ]
+            },
+            "custom_pages": []
+        });
+
+        let clean = sanitize_optional(Some(&payload)).expect("valid v4 payload");
+        assert_eq!(clean["default_language"], "fr-fr");
+        let langs = clean["languages"].as_array().unwrap();
+        assert!(langs.iter().any(|l| l["code"] == "fr"));
+        assert!(langs.iter().any(|l| l["code"] == "jp" && l["name"] == "b日本語/b"));
+        assert_eq!(clean["launcher_strings"]["fr"]["play"], "Jouer !");
+        assert_eq!(clean["launcher_strings"]["jp"]["play"], "scriptx/scriptプレイ");
+        assert_eq!(clean["theme"]["bg_image"], "https://cdn.example.com/bg.png");
+        assert_eq!(clean["theme"]["splash_i18n"]["en"], "Welcome");
+        assert_eq!(clean["theme"]["splash_author_i18n"]["en"], "bAdmin/b");
+
+        let home = clean["elements"]["home"].as_array().unwrap();
+        assert!(home.iter().any(|e| e["id"] == "custom_nav_bg" && e["type"] == "backdrop"));
+        assert!(!home.iter().any(|e| e["id"] == "home_navbar"), "deleted home_navbar must not be re-inserted");
+
+        let login = clean["elements"]["login"].as_array().unwrap();
+        let forgot = login.iter().find(|e| e["id"] == "login_forgot_link").unwrap();
+        assert_eq!(forgot["visible"], true, "login_forgot_link is mandatory");
+        assert_eq!(forgot["text_i18n"]["en"], "Forgot?");
+        let reg = login.iter().find(|e| e["id"] == "login_register_link").unwrap();
+        assert_eq!(reg["visible"], true, "login_register_link is mandatory");
+        assert_eq!(reg["text_i18n"]["en"], "No account?");
+
+        let settings = clean["elements"]["settings"].as_array().unwrap();
+        for id in ["settings_lang_tab", "settings_lang_selector", "settings_lang_panel"] {
+            let el = settings.iter().find(|e| e["id"] == id).unwrap();
+            assert_eq!(el["visible"], true, "{id} must stay visible");
+        }
+        assert!(settings.iter().any(|e| e["id"] == "settings_skin_viewer"));
     }
 }

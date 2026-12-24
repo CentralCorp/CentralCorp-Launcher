@@ -149,6 +149,25 @@
     z-index: 55 !important;
 }
 
+/* ---------- Backdrop layer (sits strictly behind interactive system controls) ---------- */
+.cc-backdrop-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+}
+.panel.home .sidebar {
+    position: relative;
+    z-index: 10;
+}
+.panel.home .main-content {
+    position: relative;
+    z-index: 5;
+}
+.panel:not(.active) .cc-backdrop-layer {
+    display: none !important;
+}
+
 /* ---------- Custom element layer ---------- */
 .cc-custom-layer {
     position: fixed;
@@ -182,6 +201,22 @@
     border: 0 !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+}
+
+/* Editable navbar backdrop mode: keep functional buttons interactive without rigid sidebar chrome */
+.cc-sidebar-backdrop-managed .sidebar {
+    background: transparent !important;
+    border: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* Custom navbar-style backdrop / container block (sits behind elements, never swallows clicks) */
+.cc-custom-el-backdrop {
+    padding: 0 !important;
+    background: rgba(10, 10, 12, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    pointer-events: none !important;
 }
 
 .cc-custom-el-divider {

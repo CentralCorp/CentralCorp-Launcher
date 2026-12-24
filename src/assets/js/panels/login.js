@@ -213,24 +213,29 @@ class Login {
     }
 
     setupExternalLinks(azauth) {
-        const newuserurl = `${azauth}user/register`;
-        const passwordreseturl = `${azauth}user/password/reset`;
+        const base = String(azauth || '').trim().replace(/\/+$/, '');
+        const newuserurl = base ? `${base}/user/register` : '';
+        const passwordreseturl = base ? `${base}/user/password/reset` : '';
+        const linksWrap = document.getElementById('login-links');
+        if (linksWrap) linksWrap.style.display = 'flex';
 
         const newUserEl = document.querySelector('.new-user');
         if (newUserEl) {
             newUserEl.textContent = t('no_account');
+            newUserEl.style.display = '';
             newUserEl.addEventListener('click', (e) => {
                 e.preventDefault();
-                openExternalUrl(newuserurl);
+                if (newuserurl) openExternalUrl(newuserurl);
             });
         }
 
         const pwdResetEl = document.querySelector('.password-reset');
         if (pwdResetEl) {
             pwdResetEl.textContent = t('forgot_password');
+            pwdResetEl.style.display = '';
             pwdResetEl.addEventListener('click', (e) => {
                 e.preventDefault();
-                openExternalUrl(passwordreseturl);
+                if (passwordreseturl) openExternalUrl(passwordreseturl);
             });
         }
     }
