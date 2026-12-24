@@ -3,6 +3,7 @@ pub mod meta;
 pub mod mods;
 pub mod news;
 pub mod state;
+pub mod ui_layout;
 
 use tauri::{Manager, WindowEvent};
 

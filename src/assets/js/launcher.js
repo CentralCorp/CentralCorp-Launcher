@@ -35,7 +35,9 @@ import {
     syncMicrosoftPanel,
     setCloseBehavior,
     setDiscordRpc,
+    openExternalUrl,
 } from './utils/tauri-bridge.js';
+import { applyUiLayout } from './utils/ui-layout.js';
 import Login from './panels/login.js';
 import Home from './panels/home.js';
 import Settings from './panels/settings.js';
@@ -75,6 +77,7 @@ class Launcher {
         setCloseBehavior(savedCloseBehavior).catch(() => {});
 
         await this.createPanels(Login, Home, Settings);
+        applyUiLayout(this.config, { openExternalUrl });
         this.bindStateEvents();
         await this.getAccounts();
         this.initDiscordRPC();

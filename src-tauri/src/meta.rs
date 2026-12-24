@@ -309,6 +309,13 @@ pub fn normalize_remote_config(mut raw: Value, meta: &LauncherMeta) -> Result<Va
 
     obj.insert("instances".to_string(), Value::Array(normalized_instances));
 
+    // 4. Sanitize optional Canva UI Builder layout payload
+    if let Some(clean_layout) = crate::ui_layout::sanitize_optional(obj.get("ui_layout")) {
+        obj.insert("ui_layout".to_string(), clean_layout);
+    } else {
+        obj.remove("ui_layout");
+    }
+
     Ok(raw)
 }
 
@@ -588,7 +595,7 @@ mod tests {
     #[test]
     fn test_embedded_package_json_parses() {
         let meta = read_launcher_meta().expect("embedded package.json should parse");
-        assert_eq!(meta.version, "5.0.0");
+        assert_eq!(meta.version, "5.0.0-preview.1");
         assert!(!meta.settings_url.is_empty());
         assert!(matches!(meta.platform.as_str(), "win32" | "darwin" | "linux"));
     }

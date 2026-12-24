@@ -1,0 +1,627 @@
+use serde_json::{json, Map, Value};
+use url::Url;
+
+pub const MAX_JSON_BYTES: usize = 524_288; // 512 KB
+pub const MAX_CUSTOM_PAGES: usize = 10;
+pub const MAX_ELEMENTS_PER_PAGE: usize = 40;
+pub const MAX_TEXT_LENGTH: usize = 4000;
+pub const MAX_LABEL_LENGTH: usize = 120;
+pub const MAX_URL_LENGTH: usize = 1000;
+
+const ALLOWED_FONTS: &[&str] = &[
+    "Poppins",
+    "Inter",
+    "Roboto Mono",
+    "Outfit",
+    "Space Grotesk",
+    "Plus Jakarta Sans",
+    "Montserrat",
+    "System UI",
+];
+
+const ALLOWED_ICONS: &[&str] = &[
+    "home",
+    "info",
+    "book",
+    "star",
+    "gift",
+    "shield",
+    "globe",
+    "video",
+    "image",
+    "heart",
+    "trophy",
+    "calendar",
+    "megaphone",
+    "users",
+    "compass",
+    "sparkles",
+    "file-text",
+    "link",
+];
+
+const ALLOWED_CUSTOM_TYPES: &[&str] = &["text", "image", "video", "button", "card", "divider"];
+const ALLOWED_WEIGHTS: &[&str] = &["", "400", "500", "600", "700", "800"];
+const ALLOWED_ALIGNS: &[&str] = &["left", "center", "right"];
+const ALLOWED_SHADOWS: &[&str] = &["", "none", "soft", "strong", "glow"];
+
+const PROTECTED_HOME_IDS: &[(&str, bool)] = &[
+    ("player_avatar", true),
+    ("player_role", true),
+    ("player_money", true),
+    ("instance_selector", false),
+    ("play_button", false),
+    ("settings_button", false),
+    ("news_section", true),
+    ("maintenance_notice", true),
+    ("server_status", true),
+    ("video_widget", true),
+    ("advert_banner", true),
+];
+
+const PROTECTED_LOGIN_IDS: &[(&str, bool)] = &[
+    ("login_header", true),
+    ("login_azuriom_form", false),
+    ("login_button", false),
+    ("login_microsoft_section", false),
+];
+
+/// Defense-in-depth sanitizer for `ui_layout` received from the panel or Azuriom plugin.
+/// Rejects unsafe URLs, strips HTML angle brackets, enforces allowlists, clamps numeric bounds,
+/// and prevents deletion of protected essential launcher elements.
+pub fn sanitize_optional(input: Option<&Value>) -> Option<Value> {
+    let raw = input?;
+    if !raw.is_object() {
+        return None;
+    }
+
+    let serialized_len = serde_json::to_string(raw).map(|s| s.len()).unwrap_or(usize::MAX);
+    if serialized_len > MAX_JSON_BYTES {
+        return None;
+    }
+
+    let obj = raw.as_object()?;
+    let version = obj.get("version").and_then(|v| v.as_i64()).unwrap_or(1);
+    if version != 1 {
+        return None;
+    }
+
+    let preset_name = sanitize_plain_text(
+        obj.get("preset_name").and_then(|v| v.as_str()).unwrap_or("CentralCorp"),
+        MAX_LABEL_LENGTH,
+    );
+
+    let theme = sanitize_theme(obj.get("theme").and_then(|v| v.as_object()));
+
+    let elements_obj = obj.get("elements").and_then(|v| v.as_object());
+    let home = sanitize_page_elements(
+        elements_obj.and_then(|e| e.get("home")).and_then(|v| v.as_array()),
+        PROTECTED_HOME_IDS,
+        true,
+    );
+    let login = sanitize_page_elements(
+        elements_obj.and_then(|e| e.get("login")).and_then(|v| v.as_array()),
+        PROTECTED_LOGIN_IDS,
+        true,
+    );
+
+    let custom_pages = sanitize_custom_pages(obj.get("custom_pages").and_then(|v| v.as_array()));
+
+    Some(json!({
+        "version": 1,
+        "preset_name": preset_name,
+        "theme": theme,
+        "elements": {
+            "home": home,
+            "login": login,
+        },
+        "custom_pages": custom_pages,
+    }))
+}
+
+fn sanitize_theme(input: Option<&Map<String, Value>>) -> Value {
+    let font = input
+        .and_then(|m| m.get("font_family"))
+        .and_then(|v| v.as_str())
+        .filter(|f| ALLOWED_FONTS.contains(f))
+        .unwrap_or("Poppins");
+
+    let sidebar_position = match input
+        .and_then(|m| m.get("sidebar_position"))
+        .and_then(|v| v.as_str())
+    {
+        Some("right") => "right",
+        _ => "left",
+    };
+
+    json!({
+        "accent_color": sanitize_color(input.and_then(|m| m.get("accent_color")), "#00bd7a"),
+        "bg_color": sanitize_color(input.and_then(|m| m.get("bg_color")), "#0e1015"),
+        "bg_image": sanitize_url(input.and_then(|m| m.get("bg_image"))),
+        "bg_overlay_opacity": clamp_f64(input.and_then(|m| m.get("bg_overlay_opacity")), 0.0, 0.95, 0.4),
+        "card_bg": sanitize_color(input.and_then(|m| m.get("card_bg")), "rgba(18, 20, 28, 0.78)"),
+        "card_border": sanitize_color(input.and_then(|m| m.get("card_border")), "rgba(255, 255, 255, 0.1)"),
+        "text_primary": sanitize_color(input.and_then(|m| m.get("text_primary")), "#f0f0f2"),
+        "text_secondary": sanitize_color(input.and_then(|m| m.get("text_secondary")), "#a0a6b5"),
+        "font_family": font,
+        "border_radius": clamp_i64(input.and_then(|m| m.get("border_radius")), 0, 48, 12),
+        "glass_blur": clamp_i64(input.and_then(|m| m.get("glass_blur")), 0, 32, 14),
+        "sidebar_bg": sanitize_color(input.and_then(|m| m.get("sidebar_bg")), "rgba(14, 16, 22, 0.82)"),
+        "sidebar_width": clamp_i64(input.and_then(|m| m.get("sidebar_width")), 56, 120, 72),
+        "sidebar_position": sidebar_position,
+    })
+}
+
+fn sanitize_page_elements(
+    incoming: Option<&Vec<Value>>,
+    protected_defs: &[(&str, bool)],
+    allow_system: bool,
+) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut custom_count = 0usize;
+
+    if let Some(items) = incoming {
+        for item in items {
+            let Some(map) = item.as_object() else { continue };
+            let id = sanitize_id(map.get("id").and_then(|v| v.as_str()).unwrap_or(""));
+            if id.is_empty() || seen.contains(&id) {
+                continue;
+            }
+
+            if allow_system {
+                if let Some(&(_, hideable)) = protected_defs.iter().find(|(pid, _)| *pid == id) {
+                    seen.insert(id.clone());
+                    let visible = if hideable {
+                        map.get("visible").and_then(|v| v.as_bool()).unwrap_or(true)
+                    } else {
+                        true
+                    };
+                    out.push(json!({
+                        "id": id,
+                        "type": "system",
+                        "label": sanitize_plain_text(map.get("label").and_then(|v| v.as_str()).unwrap_or(&id), MAX_LABEL_LENGTH),
+                        "protected": true,
+                        "hideable": hideable,
+                        "visible": visible,
+                        "text": sanitize_plain_text(map.get("text").and_then(|v| v.as_str()).unwrap_or(""), MAX_LABEL_LENGTH),
+                        "layout": sanitize_layout(map.get("layout").and_then(|v| v.as_object()), true),
+                        "style": sanitize_style(map.get("style").and_then(|v| v.as_object())),
+                        "content": sanitize_content(map.get("content").and_then(|v| v.as_object()), "system"),
+                    }));
+                    continue;
+                }
+            }
+
+            if custom_count >= MAX_ELEMENTS_PER_PAGE {
+                continue;
+            }
+
+            let elem_type = map
+                .get("type")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_ascii_lowercase())
+                .unwrap_or_default();
+
+            if !ALLOWED_CUSTOM_TYPES.contains(&elem_type.as_str()) {
+                continue;
+            }
+
+            seen.insert(id.clone());
+            custom_count += 1;
+            out.push(json!({
+                "id": id,
+                "type": elem_type,
+                "label": sanitize_plain_text(map.get("label").and_then(|v| v.as_str()).unwrap_or(&elem_type), MAX_LABEL_LENGTH),
+                "protected": false,
+                "hideable": true,
+                "visible": map.get("visible").and_then(|v| v.as_bool()).unwrap_or(true),
+                "text": sanitize_plain_text(map.get("text").and_then(|v| v.as_str()).unwrap_or(""), MAX_TEXT_LENGTH),
+                "layout": sanitize_layout(map.get("layout").and_then(|v| v.as_object()), allow_system),
+                "style": sanitize_style(map.get("style").and_then(|v| v.as_object())),
+                "content": sanitize_content(map.get("content").and_then(|v| v.as_object()), &elem_type),
+            }));
+        }
+    }
+
+    if allow_system {
+        for &(pid, hideable) in protected_defs {
+            if !seen.contains(pid) {
+                out.push(json!({
+                    "id": pid,
+                    "type": "system",
+                    "label": pid,
+                    "protected": true,
+                    "hideable": hideable,
+                    "visible": true,
+                    "text": "",
+                    "layout": sanitize_layout(None, true),
+                    "style": sanitize_style(None),
+                    "content": sanitize_content(None, "system"),
+                }));
+            }
+        }
+    }
+
+    out
+}
+
+fn sanitize_custom_pages(incoming: Option<&Vec<Value>>) -> Vec<Value> {
+    let Some(items) = incoming else {
+        return Vec::new();
+    };
+
+    let mut pages = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    for item in items {
+        if pages.len() >= MAX_CUSTOM_PAGES {
+            break;
+        }
+        let Some(map) = item.as_object() else { continue };
+        let id = sanitize_id(map.get("id").and_then(|v| v.as_str()).unwrap_or(""));
+        if id.is_empty() || matches!(id.as_str(), "home" | "login" | "settings") || seen.contains(&id) {
+            continue;
+        }
+        seen.insert(id.clone());
+
+        let icon = map
+            .get("icon")
+            .and_then(|v| v.as_str())
+            .filter(|i| ALLOWED_ICONS.contains(i))
+            .unwrap_or("file-text");
+
+        let title = sanitize_plain_text(map.get("title").and_then(|v| v.as_str()).unwrap_or("Page"), 60);
+
+        pages.push(json!({
+            "id": id,
+            "title": if title.is_empty() { "Page".to_string() } else { title },
+            "icon": icon,
+            "order": clamp_i64(map.get("order"), 0, 99, pages.len() as i64),
+            "bg_color": sanitize_color(map.get("bg_color"), ""),
+            "bg_image": sanitize_url(map.get("bg_image")),
+            "elements": sanitize_page_elements(map.get("elements").and_then(|v| v.as_array()), &[], false),
+        }));
+    }
+
+    pages
+}
+
+fn sanitize_layout(input: Option<&Map<String, Value>>, is_system: bool) -> Value {
+    let default_mode = if is_system { "default" } else { "flow" };
+    let mode = match input.and_then(|m| m.get("mode")).and_then(|v| v.as_str()) {
+        Some("free") => "free",
+        Some("flow") if !is_system => "flow",
+        Some("default") if is_system => "default",
+        _ => default_mode,
+    };
+
+    let align = input
+        .and_then(|m| m.get("align"))
+        .and_then(|v| v.as_str())
+        .filter(|a| ALLOWED_ALIGNS.contains(a))
+        .unwrap_or("left");
+
+    json!({
+        "mode": mode,
+        "x": clamp_f64(input.and_then(|m| m.get("x")), 0.0, 95.0, 10.0),
+        "y": clamp_f64(input.and_then(|m| m.get("y")), 0.0, 95.0, 10.0),
+        "w": clamp_f64(input.and_then(|m| m.get("w")), 5.0, 100.0, 30.0),
+        "h": clamp_f64(input.and_then(|m| m.get("h")), 3.0, 100.0, 15.0),
+        "z": clamp_i64(input.and_then(|m| m.get("z")), 1, 100, 5),
+        "order": clamp_i64(input.and_then(|m| m.get("order")), 0, 200, 0),
+        "align": align,
+    })
+}
+
+fn sanitize_style(input: Option<&Map<String, Value>>) -> Value {
+    let font = input
+        .and_then(|m| m.get("font_family"))
+        .and_then(|v| v.as_str())
+        .filter(|f| *f == "" || ALLOWED_FONTS.contains(f))
+        .unwrap_or("");
+    let weight = input
+        .and_then(|m| m.get("font_weight"))
+        .and_then(|v| v.as_str())
+        .filter(|w| ALLOWED_WEIGHTS.contains(w))
+        .unwrap_or("");
+    let shadow = input
+        .and_then(|m| m.get("shadow"))
+        .and_then(|v| v.as_str())
+        .filter(|s| ALLOWED_SHADOWS.contains(s))
+        .unwrap_or("");
+
+    let radius = input
+        .and_then(|m| m.get("radius"))
+        .and_then(|v| v.as_i64())
+        .map(|v| v.clamp(0, 64));
+    let font_size = input
+        .and_then(|m| m.get("font_size"))
+        .and_then(|v| v.as_i64())
+        .map(|v| v.clamp(10, 72));
+    let padding = input
+        .and_then(|m| m.get("padding"))
+        .and_then(|v| v.as_i64())
+        .map(|v| v.clamp(0, 64));
+    let blur = input
+        .and_then(|m| m.get("blur"))
+        .and_then(|v| v.as_i64())
+        .map(|v| v.clamp(0, 32));
+
+    json!({
+        "bg": sanitize_color(input.and_then(|m| m.get("bg")), ""),
+        "color": sanitize_color(input.and_then(|m| m.get("color")), ""),
+        "border_color": sanitize_color(input.and_then(|m| m.get("border_color")), ""),
+        "border_width": clamp_i64(input.and_then(|m| m.get("border_width")), 0, 12, 0),
+        "radius": radius,
+        "font_family": font,
+        "font_size": font_size,
+        "font_weight": weight,
+        "opacity": clamp_f64(input.and_then(|m| m.get("opacity")), 0.1, 1.0, 1.0),
+        "padding": padding,
+        "blur": blur,
+        "shadow": shadow,
+    })
+}
+
+fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Value {
+    let mut url = sanitize_url(input.and_then(|m| m.get("url")));
+    let mut video_kind = match input.and_then(|m| m.get("video_kind")).and_then(|v| v.as_str()) {
+        Some("direct") => "direct",
+        _ => "youtube",
+    };
+
+    if elem_type == "video" && !url.is_empty() {
+        if let Some(yt_id) = extract_youtube_id(&url) {
+            video_kind = "youtube";
+            url = format!("https://www.youtube.com/watch?v={yt_id}");
+        } else {
+            let lower = url.to_ascii_lowercase();
+            let path_part = lower.split('?').next().unwrap_or(&lower);
+            if path_part.ends_with(".mp4") || path_part.ends_with(".webm") || path_part.ends_with(".ogg") {
+                video_kind = "direct";
+            } else {
+                url.clear();
+            }
+        }
+    }
+
+    let action_type = match input.and_then(|m| m.get("action_type")).and_then(|v| v.as_str()) {
+        Some("page") => "page",
+        Some("home") => "home",
+        _ => "url",
+    };
+
+    let action_target = match action_type {
+        "url" => sanitize_url(input.and_then(|m| m.get("action_target"))),
+        "page" => sanitize_id(
+            input
+                .and_then(|m| m.get("action_target"))
+                .and_then(|v| v.as_str())
+                .unwrap_or(""),
+        ),
+        _ => "home".to_string(),
+    };
+
+    let object_fit = match input.and_then(|m| m.get("object_fit")).and_then(|v| v.as_str()) {
+        Some("contain") => "contain",
+        _ => "cover",
+    };
+
+    json!({
+        "subtitle": sanitize_plain_text(input.and_then(|m| m.get("subtitle")).and_then(|v| v.as_str()).unwrap_or(""), 300),
+        "body": sanitize_plain_text(input.and_then(|m| m.get("body")).and_then(|v| v.as_str()).unwrap_or(""), MAX_TEXT_LENGTH),
+        "url": url,
+        "alt": sanitize_plain_text(input.and_then(|m| m.get("alt")).and_then(|v| v.as_str()).unwrap_or(""), 200),
+        "object_fit": object_fit,
+        "video_kind": video_kind,
+        "action_type": action_type,
+        "action_target": action_target,
+    })
+}
+
+fn sanitize_id(raw: &str) -> String {
+    raw.trim()
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect::<String>()
+        .trim_matches(|c| c == '_' || c == '-')
+        .chars()
+        .take(64)
+        .collect()
+}
+
+fn sanitize_plain_text(raw: &str, max_len: usize) -> String {
+    raw.replace('\0', "")
+        .replace('<', "")
+        .replace('>', "")
+        .trim()
+        .chars()
+        .take(max_len)
+        .collect()
+}
+
+fn sanitize_color(val: Option<&Value>, fallback: &str) -> String {
+    let Some(raw) = val.and_then(|v| v.as_str()) else {
+        return fallback.to_string();
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    if let Some(hex) = trimmed.strip_prefix('#') {
+        if matches!(hex.len(), 3 | 6 | 8) && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return trimmed.to_ascii_lowercase();
+        }
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if (lower.starts_with("rgb(") || lower.starts_with("rgba("))
+        && lower.ends_with(')')
+        && lower
+            .chars()
+            .all(|c| c.is_ascii_digit() || "rgba(),. ".contains(c))
+    {
+        return trimmed.to_string();
+    }
+    fallback.to_string()
+}
+
+pub fn sanitize_url(val: Option<&Value>) -> String {
+    let Some(raw) = val.and_then(|v| v.as_str()) else {
+        return String::new();
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_URL_LENGTH {
+        return String::new();
+    }
+    if trimmed
+        .chars()
+        .any(|c| c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '`' | '\\'))
+    {
+        return String::new();
+    }
+    let Ok(parsed) = Url::parse(trimmed) else {
+        return String::new();
+    };
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return String::new();
+    }
+    trimmed.to_string()
+}
+
+fn extract_youtube_id(raw: &str) -> Option<String> {
+    let parsed = Url::parse(raw).ok()?;
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    let candidate = if host == "youtu.be" {
+        parsed.path().trim_start_matches('/').to_string()
+    } else if host.contains("youtube.com") || host.contains("youtube-nocookie.com") {
+        if let Some(v) = parsed.query_pairs().find(|(k, _)| k == "v").map(|(_, v)| v.to_string()) {
+            v
+        } else if let Some(rest) = parsed.path().strip_prefix("/shorts/") {
+            rest.split('/').next().unwrap_or("").to_string()
+        } else if let Some(rest) = parsed.path().strip_prefix("/embed/") {
+            rest.split('/').next().unwrap_or("").to_string()
+        } else {
+            return None;
+        }
+    } else {
+        return None;
+    };
+
+    if candidate.len() == 11
+        && candidate
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        Some(candidate)
+    } else {
+        None
+    }
+}
+
+fn clamp_f64(val: Option<&Value>, min: f64, max: f64, fallback: f64) -> f64 {
+    let n = val.and_then(|v| v.as_f64()).unwrap_or(fallback);
+    if !n.is_finite() {
+        return fallback;
+    }
+    (n.clamp(min, max) * 100.0).round() / 100.0
+}
+
+fn clamp_i64(val: Option<&Value>, min: i64, max: i64, fallback: i64) -> i64 {
+    val.and_then(|v| v.as_i64())
+        .or_else(|| val.and_then(|v| v.as_f64()).map(|f| f.round() as i64))
+        .unwrap_or(fallback)
+        .clamp(min, max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sanitize_ui_layout_blocks_xss_and_protects_elements() {
+        let dirty = json!({
+            "version": 1,
+            "preset_name": "<script>alert(1)</script>Mon Preset",
+            "theme": {
+                "accent_color": "javascript:alert(1)",
+                "font_family": "EvilFont",
+                "bg_image": "javascript:alert(1)",
+                "sidebar_position": "right"
+            },
+            "elements": {
+                "home": [
+                    {
+                        "id": "play_button",
+                        "type": "system",
+                        "visible": false,
+                        "text": "<b>JOUER</b>",
+                        "layout": { "mode": "free", "x": 999, "y": -50, "w": 2, "h": 200 }
+                    },
+                    {
+                        "id": "bad_script",
+                        "type": "script",
+                        "text": "alert(1)"
+                    }
+                ],
+                "login": []
+            },
+            "custom_pages": [
+                {
+                    "id": "home",
+                    "title": "Override forbidden",
+                    "icon": "book",
+                    "elements": []
+                },
+                {
+                    "id": "rules",
+                    "title": "Règles",
+                    "icon": "invalid_icon",
+                    "elements": [
+                        {
+                            "id": "vid_bad",
+                            "type": "video",
+                            "content": { "url": "https://evil.example/embed.html" }
+                        },
+                        {
+                            "id": "vid_yt",
+                            "type": "video",
+                            "content": { "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
+                        }
+                    ]
+                }
+            ]
+        });
+
+        let clean = sanitize_optional(Some(&dirty)).expect("layout should be valid");
+        assert_eq!(clean["theme"]["accent_color"], "#00bd7a");
+        assert_eq!(clean["theme"]["font_family"], "Poppins");
+        assert_eq!(clean["theme"]["bg_image"], "");
+        assert_eq!(clean["theme"]["sidebar_position"], "right");
+
+        let home = clean["elements"]["home"].as_array().unwrap();
+        let play = home.iter().find(|e| e["id"] == "play_button").unwrap();
+        assert_eq!(play["visible"], true, "non-hideable play button stays visible");
+        assert_eq!(play["layout"]["x"], 95.0);
+        assert_eq!(play["layout"]["y"], 0.0);
+        assert_eq!(play["layout"]["w"], 5.0);
+        assert_eq!(play["layout"]["h"], 100.0);
+        assert!(!home.iter().any(|e| e["id"] == "bad_script"));
+        assert!(home.iter().any(|e| e["id"] == "settings_button"));
+
+        let pages = clean["custom_pages"].as_array().unwrap();
+        assert_eq!(pages.len(), 1);
+        assert_eq!(pages[0]["id"], "rules");
+        assert_eq!(pages[0]["icon"], "file-text");
+        assert_eq!(pages[0]["elements"][0]["content"]["url"], "");
+        assert_eq!(pages[0]["elements"][1]["content"]["url"], "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        assert_eq!(pages[0]["elements"][1]["content"]["video_kind"], "youtube");
+    }
+}

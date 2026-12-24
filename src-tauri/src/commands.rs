@@ -861,7 +861,11 @@ async fn sync_microsoft_account_if_panel(
         return Ok(());
     }
 
-    let sync_url = format!("{resolved_panel}/utils/auth/microsoft/sync");
+    let sync_url = if meta.env == "azuriom" {
+        format!("{resolved_panel}/api/centralcorp/auth/microsoft/sync")
+    } else {
+        format!("{resolved_panel}/utils/auth/microsoft/sync")
+    };
     let xuid = account.xbox.as_ref().map(|x| x.xuid.as_str());
     let skin_url = account.profile.as_ref().and_then(|p| {
         p.skins
