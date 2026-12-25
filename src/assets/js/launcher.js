@@ -80,14 +80,17 @@ class Launcher {
         await this.createPanels(Login, Home, Settings);
         applyUiLayout(this.config, { openExternalUrl });
         window.addEventListener('language-changed', () => {
+            document.querySelectorAll('[data-cc-default-text]').forEach((n) => {
+                delete n.dataset.ccDefaultText;
+            });
             this.panelInstances?.settings?.refreshLocalizedTexts?.();
-            applyUiLayout(this.config, { openExternalUrl });
-            this.panelInstances?.settings?.updateModsTabVisibility?.();
             this.panelInstances?.home?.setStaticTexts?.();
             this.panelInstances?.home?.renderInstanceSelector?.();
             this.panelInstances?.login?.setStaticTexts?.();
             this.panelInstances?.login?.configureAuthMode?.();
             this.panelInstances?.login?.setupExternalLinks?.(this.config?.azauth);
+            applyUiLayout(this.config, { openExternalUrl });
+            this.panelInstances?.settings?.updateModsTabVisibility?.();
         });
         this.bindStateEvents();
         await this.getAccounts();
@@ -446,9 +449,6 @@ class Launcher {
 
         try {
             localStorage.setItem('cc_last_theme', JSON.stringify({
-                bg_image: /^https?:\/\//i.test(finalBgUrl) ? finalBgUrl : '',
-                bg_color: bgColor,
-                bg_overlay_opacity: overlayOpacity,
                 accent_color: theme.accent_color || this.config?.accent_color || '#00bd7a',
             }));
         } catch (_) {

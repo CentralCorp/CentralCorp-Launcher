@@ -40,36 +40,12 @@ class Splash {
         }
     }
 
-    applySplashBackground(themeLike = {}) {
-        const bgUrl = typeof themeLike.bg_image === 'string' && /^https?:\/\//i.test(themeLike.bg_image.trim())
-            ? themeLike.bg_image.trim()
-            : '';
-        const bgColor = typeof themeLike.bg_color === 'string' && themeLike.bg_color.trim()
-            ? themeLike.bg_color.trim()
-            : '';
-        const op = Number.isFinite(Number(themeLike.bg_overlay_opacity))
-            ? Math.max(0, Math.min(0.95, Number(themeLike.bg_overlay_opacity)))
-            : 0.4;
-        if (bgColor) {
-            document.body.style.backgroundColor = bgColor;
-        }
-        if (bgUrl) {
-            document.body.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, ${op}), rgba(0, 0, 0, ${op})), url("${bgUrl}")`;
-            document.body.style.backgroundRepeat = 'no-repeat';
-            document.body.style.backgroundPosition = 'center center';
-            document.body.style.backgroundSize = 'cover';
-        }
-    }
-
     async startAnimation() {
-        // Instantly apply last known theme background so Splash never flashes the default black screen
+        // Keep splash clean solid dark without custom wallpaper (prevents half-cropped flash before main window)
         try {
             const cachedTheme = JSON.parse(localStorage.getItem('cc_last_theme') || 'null');
-            if (cachedTheme && typeof cachedTheme === 'object') {
-                this.applySplashBackground(cachedTheme);
-                if (cachedTheme.accent_color && /^#[0-9a-fA-F]{6}$/.test(cachedTheme.accent_color)) {
-                    applyAccentColor({ accent_color: cachedTheme.accent_color });
-                }
+            if (cachedTheme?.accent_color && /^#[0-9a-fA-F]{6}$/.test(cachedTheme.accent_color)) {
+                applyAccentColor({ accent_color: cachedTheme.accent_color });
             }
         } catch (_) {
             // Ignore cache read errors
@@ -82,42 +58,36 @@ class Splash {
             const authorEl = document.getElementById('splash-author');
             const updEl = document.getElementById('update-message');
             if (msgEl && !this._customSplashApplied) msgEl.textContent = t('welcome_message');
-            if (authorEl) authorEl.textContent = t('developed_by');
+            if (authorEl && !this._customAuthorApplied) authorEl.textContent = t('developed_by');
             if (updEl) updEl.textContent = t('checking_updates');
         });
 
-        const configPromise = config.GetConfig().then((cfg) => {
+        const configPromise = config.GetConfig().then(async (cfg) => {
             if (cfg) {
                 const theme = cfg.ui_layout?.theme || {};
                 const effectiveAccent = theme.accent_color || cfg.accent_color;
                 applyAccentColor({ ...cfg, accent_color: effectiveAccent });
 
-                const bgUrl = theme.bg_image || cfg.background || '';
-                const bgColor = theme.bg_color || '#0e1015';
-                const overlayOpacity = Number.isFinite(Number(theme.bg_overlay_opacity))
-                    ? Math.max(0, Math.min(0.95, Number(theme.bg_overlay_opacity)))
-                    : 0.4;
-                this.applySplashBackground({
-                    bg_image: bgUrl,
-                    bg_color: bgColor,
-                    bg_overlay_opacity: overlayOpacity,
-                });
                 try {
                     localStorage.setItem('cc_last_theme', JSON.stringify({
-                        bg_image: /^https?:\/\//i.test(String(bgUrl).trim()) ? String(bgUrl).trim() : '',
-                        bg_color: bgColor,
-                        bg_overlay_opacity: overlayOpacity,
                         accent_color: effectiveAccent || '#00bd7a',
                     }));
                 } catch (_) {
                     // Ignore storage errors
                 }
 
-                const lang = (navigator.language || 'en').split('-')[0].toLowerCase();
+                await initTranslations(null, cfg.ui_layout || null);
+
+                const sysLang = (Array.isArray(navigator.languages) && navigator.languages.length
+                    ? navigator.languages[0]
+                    : navigator.language || 'en').split('-')[0].split('_')[0].toLowerCase();
                 const savedLang = (() => {
                     try { return localStorage.getItem('cc_lang') || 'auto'; } catch (_) { return 'auto'; }
                 })();
-                const activeLang = savedLang && savedLang !== 'auto' ? savedLang.toLowerCase() : lang;
+                const layoutDef = String(cfg.ui_layout?.default_language || 'auto').trim().toLowerCase();
+                const activeLang = savedLang && savedLang !== 'auto'
+                    ? savedLang.toLowerCase()
+                    : (layoutDef && layoutDef !== 'auto' ? layoutDef : sysLang);
 
                 const pickI18n = (base, map) => {
                     if (map && typeof map === 'object') {
@@ -135,6 +105,7 @@ class Splash {
                     this.splashMessage.textContent = effectiveSplash;
                 }
                 if (effectiveAuthor && this.splashAuthor?.children?.[0]) {
+                    this._customAuthorApplied = true;
                     this.splashAuthor.children[0].textContent = `@${effectiveAuthor}`;
                 }
             }

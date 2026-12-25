@@ -26,6 +26,7 @@
         0 0 0 1px rgba(255, 255, 255, 0.05) inset,
         0 -20px 40px rgba(0, 0, 0, 0.2) inset;
     text-align: center;
+    color: var(--text-primary, #f0f0f2);
     animation: cardSlideIn 0.4s ease-out;
     overflow-x: hidden;
     overflow-y: auto;
@@ -68,8 +69,16 @@
 
 .login-icon {
     font-size: 56px;
+    color: var(--accent-color, #00bd7a);
     filter: drop-shadow(0 4px 12px var(--accent-color-glow, rgba(0, 189, 122, 0.4)));
     margin-bottom: 18px;
+}
+
+.login-header .cc-svg-ico {
+    display: inline-flex;
+    color: var(--accent-color, #00bd7a);
+    filter: drop-shadow(0 4px 12px var(--accent-color-glow, rgba(0, 189, 122, 0.4)));
+    margin-bottom: 14px;
 }
 
 .login-icon::before {

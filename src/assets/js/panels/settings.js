@@ -29,6 +29,7 @@ import {
     hideLoadingOverlay,
     getSavedLanguagePreference,
     getEffectiveLang,
+    getSystemLang,
     setLauncherLanguage,
     t,
 } from '../utils.js';
@@ -365,6 +366,7 @@ class Settings {
         const capesSection = document.getElementById('capesSection');
 
         if (title) {
+            title.dataset.ccPlayerName = account.name || '';
             title.textContent = `${t('skin_of')} ${account.name}`;
         }
 
@@ -625,6 +627,9 @@ class Settings {
 
         const totalMem = mem?.total_gb > 0 ? mem.total_gb : 8;
         const freeMem = mem?.free_gb >= 0 ? mem.free_gb : 4;
+        this._totalMem = totalMem;
+        this._freeMem = freeMem;
+        const unit = t('ram_unit') !== 'ram_unit' ? t('ram_unit') : 'GB';
 
         const ramTitle = document.getElementById('ram-title');
         if (ramTitle) {
@@ -635,10 +640,12 @@ class Settings {
                     : t('ram_settings');
         }
 
-        document.getElementById('total-ram').textContent = `${totalMem} Go RAM`;
-        document.getElementById('free-ram').textContent = `${freeMem} Go ${t('free_ram')}`;
+        document.getElementById('total-ram').textContent = `${totalMem} ${unit} RAM`;
+        document.getElementById('free-ram').textContent = `${freeMem} ${unit} ${t('free_ram')}`;
 
         const resolved = await resolveInstanceRam(inst, this.config, this.database, totalMem);
+        this._ramMin = resolved.ramMin;
+        this._ramMax = resolved.ramMax;
         const sliderDiv = document.querySelector('.memory-slider');
         if (!sliderDiv) return;
 
@@ -650,12 +657,15 @@ class Settings {
         const minSpan = document.querySelector('.slider-touch-left span');
         const maxSpan = document.querySelector('.slider-touch-right span');
 
-        if (minSpan) minSpan.setAttribute('value', `${resolved.ramMin} Go`);
-        if (maxSpan) maxSpan.setAttribute('value', `${resolved.ramMax} Go`);
+        if (minSpan) minSpan.setAttribute('value', `${resolved.ramMin} ${unit}`);
+        if (maxSpan) maxSpan.setAttribute('value', `${resolved.ramMax} ${unit}`);
 
         slider.on('change', (min, max) => {
-            if (minSpan) minSpan.setAttribute('value', `${min} Go`);
-            if (maxSpan) maxSpan.setAttribute('value', `${max} Go`);
+            this._ramMin = min;
+            this._ramMax = max;
+            const curUnit = t('ram_unit') !== 'ram_unit' ? t('ram_unit') : 'GB';
+            if (minSpan) minSpan.setAttribute('value', `${min} ${curUnit}`);
+            if (maxSpan) maxSpan.setAttribute('value', `${max} ${curUnit}`);
             this.database.update(
                 {
                     uuid: resolved.ramKey,
@@ -910,20 +920,33 @@ class Settings {
         setHtml('launch-tab', 'fas fa-rocket', t('launcher_loading'));
         setHtml('mods-tab', 'fas fa-puzzle-piece', t('optional_mods'));
         setHtml('skin-tab', 'fas fa-tshirt', t('skin'));
-        const langLabel = t('language') !== 'language' ? t('language') : 'Langue';
-        setHtml('lang-tab', 'fas fa-globe', langLabel);
+        setHtml('lang-tab', 'fas fa-globe', t('language'));
         setHtml('save-tab', 'fas fa-save', t('save'));
 
         const addAccBtn = document.getElementById('add-account-btn');
         if (addAccBtn) addAccBtn.innerHTML = `<i class="fas fa-plus"></i> <span>${escapeHtml(t('add_account'))}</span>`;
         const ramTitle = document.getElementById('ram-title');
         if (ramTitle) ramTitle.textContent = t('ram_settings');
+        const formatRichOrPlain = (val) => {
+            const s = String(val ?? '');
+            return s.includes('<') ? s : escapeHtml(s).replace(/\n/g, '<br>');
+        };
         const ramInfo = document.getElementById('ram-info');
-        if (ramInfo) ramInfo.innerHTML = t('ram_detailed_info');
+        if (ramInfo) ramInfo.innerHTML = formatRichOrPlain(t('ram_detailed_info'));
+        const unit = t('ram_unit') !== 'ram_unit' ? t('ram_unit') : 'GB';
         const totalRam = document.getElementById('total-ram');
-        if (totalRam) totalRam.textContent = t('total_ram');
+        if (totalRam) {
+            totalRam.textContent = this._totalMem > 0 ? `${this._totalMem} ${unit} RAM` : t('total_ram');
+        }
         const freeRam = document.getElementById('free-ram');
-        if (freeRam) freeRam.textContent = t('free_ram');
+        if (freeRam) {
+            freeRam.textContent = this._freeMem >= 0 ? `${this._freeMem} ${unit} ${t('free_ram')}` : t('free_ram');
+        }
+        const minSpan = document.querySelector('.slider-touch-left span');
+        const maxSpan = document.querySelector('.slider-touch-right span');
+        if (minSpan && this._ramMin !== undefined) minSpan.setAttribute('value', `${this._ramMin} ${unit}`);
+        if (maxSpan && this._ramMax !== undefined) maxSpan.setAttribute('value', `${this._ramMax} ${unit}`);
+
         const launchTitle = document.getElementById('launch-title');
         if (launchTitle) launchTitle.textContent = t('launcher_loading');
         const closeLauncherText = document.getElementById('close-launcher-text');
@@ -935,13 +958,23 @@ class Settings {
         const modsTitle = document.getElementById('mods-title');
         if (modsTitle) modsTitle.textContent = t('optional_mods');
         const modsInfo = document.getElementById('mods-info');
-        if (modsInfo) modsInfo.innerHTML = t('mods_detailed_info');
+        if (modsInfo) modsInfo.innerHTML = formatRichOrPlain(t('mods_detailed_info'));
         const skinTitle = document.getElementById('skin-title');
-        if (skinTitle) skinTitle.textContent = t('skin');
+        if (skinTitle && !skinTitle.dataset.ccPlayerName) skinTitle.textContent = t('skin');
+        else if (skinTitle && skinTitle.dataset.ccPlayerName) {
+            skinTitle.textContent = `${t('skin_of')} ${skinTitle.dataset.ccPlayerName}`;
+        }
         const langTitle = document.getElementById('lang-title');
-        if (langTitle) langTitle.textContent = t('language') !== 'language' ? t('language') : 'Langue / Language';
+        if (langTitle) langTitle.textContent = t('language');
         const langInfo = document.getElementById('lang-info');
-        if (langInfo) langInfo.textContent = t('language_desc') !== 'language_desc' ? t('language_desc') : 'Choisissez la langue du launcher (automatique selon votre PC par défaut).';
+        if (langInfo) langInfo.textContent = t('language_desc');
+
+        const autoOpt = document.querySelector('#language-select option[value="auto"]');
+        if (autoOpt) {
+            const layoutDef = String(this.config?.ui_layout?.default_language || 'auto').trim().toLowerCase();
+            const effectiveAuto = (layoutDef && layoutDef !== 'auto' ? layoutDef : getSystemLang()).toUpperCase();
+            autoOpt.textContent = `Auto (${effectiveAuto})`;
+        }
 
         const classicBtn = document.getElementById('skinModelClassicBtn');
         const slimBtn = document.getElementById('skinModelSlimBtn');
@@ -983,8 +1016,9 @@ class Settings {
 
         const autoOpt = document.createElement('option');
         autoOpt.value = 'auto';
-        const sysLang = (navigator.language || 'en').split('-')[0].toUpperCase();
-        autoOpt.textContent = `Auto (${sysLang})`;
+        const layoutDef = String(this.config?.ui_layout?.default_language || 'auto').trim().toLowerCase();
+        const effectiveAuto = (layoutDef && layoutDef !== 'auto' ? layoutDef : getSystemLang()).toUpperCase();
+        autoOpt.textContent = `Auto (${effectiveAuto})`;
         select.appendChild(autoOpt);
 
         layoutLangs.forEach((l) => {

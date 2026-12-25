@@ -22,7 +22,7 @@
     "add_account": "Add an account",
     "web_login": "Web Login",
     "2fa_enabled": "2FA is enabled on your account!",
-    "launcher_loading": "Loading",
+    "launcher_loading": "Launch",
     "optional_mods": "Optional Mods",
     "skin": "Skin",
     "change_skin": "Change Skin",
@@ -118,5 +118,9 @@
     "cape_updated": "Cape updated!",
     "extraction": "Extracting...",
     "solo_mode": "Singleplayer",
-    "pinned": "Pinned"
+    "pinned": "Pinned",
+    "login_btn": "Sign in",
+    "language": "Language",
+    "language_desc": "Choose the launcher language (automatic from your PC by default).",
+    "ram_unit": "GB"
 }

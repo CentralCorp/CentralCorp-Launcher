@@ -118,5 +118,9 @@
     "cape_updated": "Cape mise à jour !",
     "extraction": "Extraction en cours...",
     "solo_mode": "Solo",
-    "pinned": "Épinglé"
+    "pinned": "Épinglé",
+    "login_btn": "Se connecter",
+    "language": "Langue",
+    "language_desc": "Choisissez la langue du launcher (automatique selon votre PC par défaut).",
+    "ram_unit": "Go"
 }

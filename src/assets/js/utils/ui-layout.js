@@ -713,33 +713,45 @@ function buildCustomElementNode(item, theme, handlers) {
     return node;
 }
 
+function getDefaultTranslatedLabel(node, fallback = '') {
+    if (!node) return fallback;
+    if (!node.dataset.ccDefaultText) {
+        const current = (node.textContent || '').trim();
+        if (current) node.dataset.ccDefaultText = current;
+    }
+    return node.dataset.ccDefaultText || fallback;
+}
+
 function applySystemButtonCustomization(target, item) {
     const c = item.content || {};
     const hasCustomIcon = Boolean((c.icon && c.icon !== DEFAULT_SYSTEM_ICONS[item.id]) || safeHttpUrl(c.icon_url || ''));
     const hasCustomMode = c.icon_mode && c.icon_mode !== 'default';
-    const hasCustomText = Boolean(pickI18nLocal(item.text, item.text_i18n));
+    const locText = pickI18nLocal(item.text, item.text_i18n);
+    const hasCustomText = Boolean(locText);
 
     if (!hasCustomIcon && !hasCustomMode && !hasCustomText) {
         return;
     }
 
     if (item.id === 'play_button' || item.id === 'settings_button') {
+        const fallback = getDefaultTranslatedLabel(target, '');
         target.classList.add('cc-has-custom-content');
-        populateButtonNode(target, item, item.id === 'play_button' ? 'Jouer' : 'Paramètres', false);
+        populateButtonNode(target, item, fallback, false);
     } else if (item.id === 'instance_selector') {
         const btn = target.querySelector('#instance-selector-btn');
         if (!btn) return;
         const corner = btn.querySelector('.instance-selector-corner');
+        const fallback = getDefaultTranslatedLabel(btn, '');
         btn.classList.add('cc-has-custom-content');
-        populateButtonNode(btn, item, 'Instances', false);
+        populateButtonNode(btn, item, fallback, false);
         if (corner) btn.appendChild(corner);
     } else if (item.id === 'login_button') {
+        const fallback = getDefaultTranslatedLabel(target, '');
         target.classList.add('cc-has-custom-content');
-        populateButtonNode(target, item, 'Connexion', false);
+        populateButtonNode(target, item, fallback, false);
     } else if (item.id === 'login_header') {
         const titleEl = target.querySelector('#login-title');
-        const locTitle = pickI18nLocal(item.text, item.text_i18n);
-        if (titleEl && locTitle) titleEl.textContent = locTitle;
+        if (titleEl && locText) titleEl.textContent = locText;
         const iconEl = target.querySelector('#login-header-icon');
         if (iconEl && (hasCustomIcon || hasCustomMode)) {
             const { iconName, iconUrl, showIcon } = resolveButtonDisplay(item, '');
@@ -756,8 +768,9 @@ function applySystemButtonCustomization(target, item) {
     } else if (item.id === 'login_microsoft_section') {
         const msBtn = target.querySelector('#microsoft-login-btn');
         if (msBtn) {
+            const fallback = getDefaultTranslatedLabel(msBtn, 'Microsoft');
             msBtn.classList.add('cc-has-custom-content');
-            populateButtonNode(msBtn, item, 'Microsoft', false);
+            populateButtonNode(msBtn, item, fallback, false);
         }
     } else if (
         item.id === 'login_forgot_link' ||
@@ -770,7 +783,6 @@ function applySystemButtonCustomization(target, item) {
         item.id === 'settings_skin_title' ||
         item.id === 'settings_lang_title'
     ) {
-        const locText = pickI18nLocal(item.text, item.text_i18n);
         if (locText) {
             target.textContent = locText;
         }
@@ -784,7 +796,7 @@ function applySystemButtonCustomization(target, item) {
         item.id === 'settings_save_tab' ||
         item.id === 'settings_add_account_btn'
     ) {
-        const fallbackLabel = target.textContent ? target.textContent.trim() : item.label || '';
+        const fallbackLabel = getDefaultTranslatedLabel(target, item.label || '');
         target.classList.add('cc-has-custom-content');
         populateButtonNode(target, item, fallbackLabel, false);
     }

@@ -52,12 +52,19 @@ export function getSavedLanguagePreference() {
     return 'auto';
 }
 
+export function getSystemLang() {
+    const raw = (Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages[0]
+        : navigator.language) || 'en';
+    return String(raw).split('-')[0].split('_')[0].toLowerCase() || 'en';
+}
+
 export function getEffectiveLang(cfg = null) {
     const saved = getSavedLanguagePreference();
     const layoutDefault = String(cfg?.ui_layout?.default_language || 'auto').trim().toLowerCase();
     const chosen = saved !== 'auto' ? saved : (layoutDefault !== 'auto' ? layoutDefault : 'auto');
     if (chosen !== 'auto') return chosen;
-    return String(navigator.language || 'en').split('-')[0].toLowerCase() || 'en';
+    return getSystemLang();
 }
 
 export function pickI18n(baseValue, i18nMap, lang = activeLang) {

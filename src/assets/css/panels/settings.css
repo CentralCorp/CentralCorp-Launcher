@@ -31,11 +31,11 @@
     cursor: pointer;
     display: flex;
     align-items: center;
-    padding: 0 14px;
-    gap: 10px;
+    padding: 0 12px;
+    gap: 9px;
     transition: all 0.25s ease;
     color: rgba(255, 255, 255, 0.7);
-    font: 500 13px/1 'Poppins', sans-serif;
+    font: 500 12.5px/1 'Poppins', sans-serif;
 }
 
 .tab-btn-css:hover {
@@ -46,15 +46,18 @@
 }
 
 .tab-btn-css i {
-    font-size: 16px;
-    width: 20px;
+    font-size: 15px;
+    width: 18px;
     text-align: center;
     flex-shrink: 0;
 }
 
 .tab-btn-css span {
-    font-size: 13px;
+    font-size: 12.5px;
     color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .active-tab-btn {

@@ -50,13 +50,13 @@ class Login {
         document.getElementById('login-title').textContent = t('connect');
         document.getElementById('cancel-login-btn').textContent = t('cancel');
         document.getElementById('a2f-label').textContent = t('2fa_enabled');
-        document.getElementById('a2f-login-btn').textContent = t('play');
+        document.getElementById('a2f-login-btn').textContent = t('login_btn');
         document.getElementById('cancel-a2f-btn').textContent = t('cancel');
         document.getElementById('email-verify-label').textContent = t('verify_email');
         document.getElementById('cancel-email-btn').textContent = t('cancel');
         document.getElementById('username-label').textContent = t('username');
         document.getElementById('password-label').textContent = t('password');
-        document.getElementById('login-btn').textContent = t('play');
+        document.getElementById('login-btn').textContent = t('login_btn');
         document.getElementById('password-reset-link').textContent = t('forgot_password');
         document.getElementById('new-user-link').textContent = t('no_account');
         document.getElementById('auth-divider-text').textContent = t('or_divider');
@@ -152,12 +152,8 @@ class Login {
         const elements = this.getElements();
         const azauth = await configUtil.getAzAuthUrl(this.config);
 
-        if (azauth) {
-            this.setupExternalLinks(azauth);
-        } else {
-            const linksBox = document.querySelector('.login-links');
-            if (linksBox) linksBox.style.display = 'none';
-        }
+        const fallbackUrl = azauth || (await configUtil.getPanelBaseUrl(this.config).catch(() => '')) || '';
+        this.setupExternalLinks(fallbackUrl);
 
         elements.cancelLoginBtn.addEventListener('click', () => {
             elements.cancelLoginBtn.style.display = 'none';
@@ -214,8 +210,8 @@ class Login {
 
     setupExternalLinks(azauth) {
         const base = String(azauth || '').trim().replace(/\/+$/, '');
-        const newuserurl = base ? `${base}/user/register` : '';
-        const passwordreseturl = base ? `${base}/user/password/reset` : '';
+        this._newUserUrl = base ? `${base}/user/register` : '';
+        this._passwordResetUrl = base ? `${base}/user/password/reset` : '';
         const linksWrap = document.getElementById('login-links');
         if (linksWrap) linksWrap.style.display = 'flex';
 
@@ -223,20 +219,26 @@ class Login {
         if (newUserEl) {
             newUserEl.textContent = t('no_account');
             newUserEl.style.display = '';
-            newUserEl.addEventListener('click', (e) => {
-                e.preventDefault();
-                if (newuserurl) openExternalUrl(newuserurl);
-            });
+            if (newUserEl.dataset.ccBound !== '1') {
+                newUserEl.dataset.ccBound = '1';
+                newUserEl.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (this._newUserUrl) openExternalUrl(this._newUserUrl);
+                });
+            }
         }
 
         const pwdResetEl = document.querySelector('.password-reset');
         if (pwdResetEl) {
             pwdResetEl.textContent = t('forgot_password');
             pwdResetEl.style.display = '';
-            pwdResetEl.addEventListener('click', (e) => {
-                e.preventDefault();
-                if (passwordreseturl) openExternalUrl(passwordreseturl);
-            });
+            if (pwdResetEl.dataset.ccBound !== '1') {
+                pwdResetEl.dataset.ccBound = '1';
+                pwdResetEl.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (this._passwordResetUrl) openExternalUrl(this._passwordResetUrl);
+                });
+            }
         }
     }
 
