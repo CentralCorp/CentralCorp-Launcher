@@ -31,11 +31,12 @@
     cursor: pointer;
     display: flex;
     align-items: center;
-    padding: 0 12px;
-    gap: 9px;
+    padding: 0 10px;
+    gap: 7px;
     transition: all 0.25s ease;
     color: rgba(255, 255, 255, 0.7);
     font: 500 12.5px/1 'Poppins', sans-serif;
+    box-sizing: border-box;
 }
 
 .tab-btn-css:hover {
@@ -53,7 +54,7 @@
 }
 
 .tab-btn-css span {
-    font-size: 12.5px;
+    font-size: inherit;
     color: inherit;
     white-space: nowrap;
     overflow: hidden;
@@ -74,6 +75,9 @@
 
 .save-tabs-btn {
     margin-top: auto !important;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 12px;
     background: linear-gradient(180deg, var(--accent-color, #00bd7a) 0%, var(--accent-color-dark, #00a066) 100%);
     border-color: transparent;
     color: #0a0a0a;

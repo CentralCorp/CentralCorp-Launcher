@@ -153,7 +153,12 @@ class Settings {
         if (!modsTabBtn) return;
 
         if (modsTabBtn.dataset.ccUserHidden === '1') {
-            modsTabBtn.style.display = 'none';
+            modsTabBtn.style.removeProperty('display');
+            modsTabBtn.classList.add('cc-user-hidden');
+            modsTabBtn.style.visibility = 'hidden';
+            modsTabBtn.style.pointerEvents = 'none';
+            modsTabBtn.setAttribute('aria-hidden', 'true');
+            modsTabBtn.tabIndex = -1;
             if (modsTabBtn.classList.contains('active-tab-btn')) {
                 document.querySelector('.default-tab-btn')?.click();
             }

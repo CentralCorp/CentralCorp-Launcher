@@ -323,15 +323,30 @@
 .tab-btn-css.cc-has-custom-content {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    padding: 0 10px;
+    gap: 7px;
 }
 
-#add-account-btn.cc-has-custom-content,
-#save-tab.cc-has-custom-content {
+#add-account-btn.cc-has-custom-content {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
+}
+
+#save-tab.cc-has-custom-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 12px;
+}
+
+/* Preserve flex/grid slot geometry when user hides a control in UI Studio */
+.cc-user-hidden {
+    visibility: hidden !important;
+    pointer-events: none !important;
 }
 
 /* Detached non-moving rail for settings tabs when settings_sidebar backdrop is moved freely */
@@ -353,6 +368,25 @@
 }
 .cc-settings-tabs-float > * {
     pointer-events: auto;
+}
+
+/* Category-scoped full-viewport host for free-mode Settings elements (escapes .tabs-settings-content transform) */
+.cc-settings-free-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 22;
+    display: none;
+}
+.cc-settings-free-layer.active {
+    display: block;
+}
+.cc-settings-free-layer > * {
+    pointer-events: auto;
+}
+.panel:not(.active) .cc-settings-free-layer {
+    display: none !important;
+    pointer-events: none !important;
 }
 
 /* Custom advert marquee element (no forced min-height) */
@@ -613,6 +647,11 @@
 .cc-layout-free-el {
     position: fixed !important;
     box-sizing: border-box !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    transform: none !important;
     z-index: 22;
     margin: 0 !important;
 }

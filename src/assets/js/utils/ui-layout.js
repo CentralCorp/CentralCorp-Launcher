@@ -162,6 +162,58 @@ const NON_HIDEABLE_IDS = new Set([
 
 let dropdownDismissBound = false;
 let currentUiLang = 'en';
+const originalMounts = new WeakMap();
+let settingsTabObserver = null;
+
+function rememberOriginalMount(node) {
+    if (node && !originalMounts.has(node) && node.parentNode) {
+        originalMounts.set(node, { parent: node.parentNode, next: node.nextSibling });
+    }
+}
+
+function restoreOriginalMount(node) {
+    const info = node && originalMounts.get(node);
+    if (!info || !info.parent || !info.parent.isConnected) return;
+    if (node.parentNode === info.parent) return;
+    if (info.next && info.next.parentNode === info.parent) {
+        info.parent.insertBefore(node, info.next);
+    } else {
+        info.parent.appendChild(node);
+    }
+}
+
+function syncSettingsFreeLayers() {
+    const settingsContent = document.querySelector('.panel.settings .settings-content');
+    if (!settingsContent) return;
+    const panels = Array.from(settingsContent.querySelectorAll('.tabs-settings-content'));
+    const layers = Array.from(settingsContent.querySelectorAll('.cc-settings-free-layer'));
+    layers.forEach((layer) => {
+        const idx = Number(layer.dataset.ccTabIndex);
+        const panel = panels[idx];
+        layer.classList.toggle('active', Boolean(panel && panel.classList.contains('active-tab-content')));
+    });
+}
+
+function ensureSettingsTabObserver() {
+    const settingsContent = document.querySelector('.panel.settings .settings-content');
+    if (!settingsContent || typeof MutationObserver === 'undefined') return;
+    if (settingsTabObserver) settingsTabObserver.disconnect();
+    settingsTabObserver = new MutationObserver(() => syncSettingsFreeLayers());
+    settingsContent.querySelectorAll('.tabs-settings-content').forEach((panel) => {
+        settingsTabObserver.observe(panel, { attributes: true, attributeFilter: ['class'] });
+    });
+}
+
+function getOrCreateSettingsFreeLayer(settingsContent, tabIdx) {
+    let layer = settingsContent.querySelector(`.cc-settings-free-layer[data-cc-tab-index="${tabIdx}"]`);
+    if (!layer) {
+        layer = document.createElement('div');
+        layer.className = 'cc-settings-free-layer';
+        layer.dataset.ccTabIndex = String(tabIdx);
+        settingsContent.appendChild(layer);
+    }
+    return layer;
+}
 
 function resolveActiveUiLang(layout) {
     try {
@@ -540,7 +592,9 @@ function resolveButtonDisplay(item, fallbackText = '') {
 
 function populateButtonNode(btn, item, fallbackText = '', includeChevron = false) {
     const s = item.style || {};
-    const iconPx = s.font_size ? Math.round(clamp(s.font_size, 10, 48) * 1.15) : 19;
+    const isSettingsTab = Boolean(item.id && item.id.startsWith('settings_') && item.id.endsWith('_tab'));
+    const defaultIconPx = isSettingsTab ? 15 : 19;
+    const iconPx = s.font_size ? Math.round(clamp(s.font_size, 10, 48) * 1.15) : defaultIconPx;
     const { iconName, iconUrl, showIcon, showText, text } = resolveButtonDisplay(item, fallbackText);
 
     btn.textContent = '';
@@ -877,6 +931,13 @@ function resolveTargetNode(spec) {
 function applySystemElements(items, selectorMap, theme, customLayerHost, handlers) {
     if (!Array.isArray(items)) return;
 
+    const homeContent = document.querySelector('.panel.home .home-content');
+    const loginContent = document.querySelector('.panel.login .login-content');
+    const settingsContent = document.querySelector('.panel.settings .settings-content');
+    const settingsTabPanels = settingsContent
+        ? Array.from(settingsContent.querySelectorAll('.tabs-settings-content'))
+        : [];
+
     items.forEach((item) => {
         if (!item || typeof item !== 'object') return;
 
@@ -891,13 +952,36 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
         const target = resolveTargetNode(spec);
         if (!target) return;
 
+        rememberOriginalMount(target);
+
         const wasUserHidden = target.dataset.ccUserHidden === '1';
         const isUserHidden = !NON_HIDEABLE_IDS.has(item.id) && item.hideable && item.visible === false;
+        const keepSlotOnHide = !item.id.endsWith('_panel') && item.id !== 'video_widget' && item.id !== 'advert_banner';
         if (isUserHidden) {
             target.dataset.ccUserHidden = '1';
-            target.style.display = 'none';
+            if (keepSlotOnHide) {
+                target.style.removeProperty('display');
+                target.classList.add('cc-user-hidden');
+                target.style.visibility = 'hidden';
+                target.style.pointerEvents = 'none';
+                target.setAttribute('aria-hidden', 'true');
+                if (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'INPUT') {
+                    target.tabIndex = -1;
+                }
+            } else {
+                target.style.display = 'none';
+            }
         } else {
             delete target.dataset.ccUserHidden;
+            target.classList.remove('cc-user-hidden');
+            if (wasUserHidden) {
+                target.style.removeProperty('visibility');
+                target.style.removeProperty('pointer-events');
+                target.removeAttribute('aria-hidden');
+                if (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'INPUT') {
+                    target.removeAttribute('tabindex');
+                }
+            }
             if (item.id === 'maintenance_notice' || item.id === 'login_cancel_btn') {
                 // Keep reserved/contextual visibility controlled by updatePlayButtonState() / Settings Add Account flow
                 if (wasUserHidden) {
@@ -927,37 +1011,40 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
         const l = item.layout || {};
         if (l.mode === 'free') {
             // Decouple settings sidebar backdrop from its tab buttons so moving/resizing the bar NEVER drags tabs
-            if (item.id === 'settings_sidebar') {
-                const settingsContent = document.querySelector('.panel.settings .settings-content');
-                if (settingsContent) {
-                    let floatRail = settingsContent.querySelector('.cc-settings-tabs-float');
-                    if (!floatRail) {
-                        floatRail = document.createElement('div');
-                        floatRail.className = 'cc-settings-tabs-float';
-                        settingsContent.appendChild(floatRail);
-                    }
-                    Array.from(target.querySelectorAll(':scope > .tab-btn-css')).forEach((btn) => {
-                        if (!btn.classList.contains('cc-layout-free-el')) {
-                            floatRail.appendChild(btn);
-                        }
-                    });
+            if (item.id === 'settings_sidebar' && settingsContent) {
+                let floatRail = settingsContent.querySelector('.cc-settings-tabs-float');
+                if (!floatRail) {
+                    floatRail = document.createElement('div');
+                    floatRail.className = 'cc-settings-tabs-float';
+                    settingsContent.appendChild(floatRail);
                 }
+                Array.from(target.querySelectorAll(':scope > .tab-btn-css')).forEach((btn) => {
+                    rememberOriginalMount(btn);
+                    if (!btn.classList.contains('cc-layout-free-el')) {
+                        floatRail.appendChild(btn);
+                    }
+                });
             }
-            // Reparent out of ancestors with backdrop-filter (they trap position:fixed!)
-            const sidebarAncestor = target.closest('.sidebar');
-            const homeContent = document.querySelector('.panel.home .home-content');
-            if (sidebarAncestor && homeContent) {
+            // Reparent out of ANY ancestor with backdrop-filter, transform, overflow:hidden, or max-width (they trap position:fixed!)
+            if (selectorMap === HOME_SELECTOR_MAP && homeContent && target.parentNode !== homeContent) {
                 homeContent.appendChild(target);
-            }
-            const loginCardAncestor = target.closest('.login-card-main');
-            const loginContent = document.querySelector('.panel.login .login-content');
-            if (loginCardAncestor && loginContent) {
+            } else if (selectorMap === LOGIN_SELECTOR_MAP && loginContent && target.parentNode !== loginContent) {
                 loginContent.appendChild(target);
-            }
-            const settingsTabsAncestor = target.closest('.tabs-settings-btn, .cc-settings-tabs-float');
-            const settingsContent = document.querySelector('.panel.settings .settings-content');
-            if (settingsTabsAncestor && settingsContent && item.id !== 'settings_sidebar') {
-                settingsContent.appendChild(target);
+            } else if (selectorMap === SETTINGS_SELECTOR_MAP && settingsContent && item.id !== 'settings_sidebar') {
+                if (item.id.endsWith('_panel')) {
+                    if (target.parentNode !== settingsContent) settingsContent.appendChild(target);
+                } else {
+                    const tabPanelAncestor = target.closest('.tabs-settings-content');
+                    const origInfo = originalMounts.get(target);
+                    const origPanel = tabPanelAncestor || (origInfo?.parent?.closest ? origInfo.parent.closest('.tabs-settings-content') : null);
+                    const tabIdx = origPanel ? settingsTabPanels.indexOf(origPanel) : -1;
+                    if (tabIdx >= 0) {
+                        const freeLayer = getOrCreateSettingsFreeLayer(settingsContent, tabIdx);
+                        if (target.parentNode !== freeLayer) freeLayer.appendChild(target);
+                    } else if (target.closest('.tabs-settings-btn, .cc-settings-tabs-float')) {
+                        settingsContent.appendChild(target);
+                    }
+                }
             }
             target.classList.add('cc-layout-free-el');
             target.style.left = `${clamp(l.x, 0, 97.5)}%`;
@@ -978,6 +1065,12 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                 }
             }
             target.classList.remove('cc-layout-free-el');
+            target.style.removeProperty('left');
+            target.style.removeProperty('top');
+            target.style.removeProperty('width');
+            target.style.removeProperty('height');
+            target.style.removeProperty('z-index');
+            restoreOriginalMount(target);
         }
     });
 }
@@ -1171,6 +1264,17 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
 
     applyScreen(layout.elements?.home, HOME_SELECTOR_MAP, homeLayers);
     applyScreen(layout.elements?.login, LOGIN_SELECTOR_MAP, loginLayers);
+    const loginEls = Array.isArray(layout.elements?.login) ? layout.elements.login : [];
+    const loginDetached = loginEls.some((it) =>
+        it && (it.id === 'login_azuriom_form' || it.id === 'login_button' || it.id === 'login_microsoft_section')
+        && it.layout?.mode === 'free'
+    );
+    const authDivider = document.getElementById('auth-divider');
+    if (authDivider && loginDetached) {
+        authDivider.style.display = 'none';
+    }
     applyScreen(layout.elements?.settings, SETTINGS_SELECTOR_MAP, settingsLayers);
+    ensureSettingsTabObserver();
+    syncSettingsFreeLayers();
     buildCustomPages(layout.custom_pages, theme, handlers, Boolean(layout.explicit_nav), layout.elements?.home);
 }

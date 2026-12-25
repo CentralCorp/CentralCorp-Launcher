@@ -255,7 +255,7 @@
 .main-content {
     flex: 1;
     display: grid;
-    grid-template-columns: 70% 30%;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
     grid-template-rows: 1fr auto;
     gap: 12px;
     padding: 12px;
