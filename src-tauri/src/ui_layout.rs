@@ -97,6 +97,7 @@ const PROTECTED_LOGIN_IDS: &[(&str, bool)] = &[
     ("login_microsoft_section", false),
     ("login_forgot_link", false),
     ("login_register_link", false),
+    ("login_cancel_btn", false),
 ];
 
 const PROTECTED_SETTINGS_IDS: &[(&str, bool)] = &[
@@ -1219,6 +1220,8 @@ mod tests {
         let reg = login.iter().find(|e| e["id"] == "login_register_link").unwrap();
         assert_eq!(reg["visible"], true, "login_register_link is mandatory");
         assert_eq!(reg["text_i18n"]["en"], "No account?");
+        let cancel = login.iter().find(|e| e["id"] == "login_cancel_btn").unwrap();
+        assert_eq!(cancel["visible"], true, "login_cancel_btn is mandatory");
 
         let settings = clean["elements"]["settings"].as_array().unwrap();
         for id in ["settings_lang_tab", "settings_lang_selector", "settings_lang_panel"] {

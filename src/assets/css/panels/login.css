@@ -503,17 +503,22 @@
 }
 
 .login-card-main.mode-hybrid .login-links {
-    flex-direction: row;
-    justify-content: space-between;
+    flex-direction: column;
+    justify-content: center;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 2px 0;
+    gap: 4px;
+    margin: 2px 0 0 0;
 }
 
 .login-card-main.mode-hybrid .password-reset,
 .login-card-main.mode-hybrid .new-user {
-    font-size: 12px;
+    font-size: 12.5px;
+}
+
+.login-card-main.mode-hybrid .cancel {
+    padding: 6px 12px;
+    margin-top: 0;
+    font-size: 13px;
 }
 
 .login-card-main.mode-hybrid .login-btn {

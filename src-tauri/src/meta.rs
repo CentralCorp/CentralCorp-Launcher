@@ -595,7 +595,7 @@ mod tests {
     #[test]
     fn test_embedded_package_json_parses() {
         let meta = read_launcher_meta().expect("embedded package.json should parse");
-        assert_eq!(meta.version, "5.0.0-preview.6");
+        assert_eq!(meta.version, "5.0.0-preview.7");
         assert!(!meta.settings_url.is_empty());
         assert!(matches!(meta.platform.as_str(), "win32" | "darwin" | "linux"));
     }

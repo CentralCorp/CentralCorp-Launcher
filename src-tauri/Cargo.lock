@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "centralcorp-launcher"
-version = "5.0.0-preview.6"
+version = "5.0.0-preview.7"
 dependencies = [
  "base64 0.22.1",
  "chrono",

@@ -210,8 +210,8 @@ class Login {
 
     setupExternalLinks(azauth) {
         const base = String(azauth || '').trim().replace(/\/+$/, '');
-        this._newUserUrl = base ? `${base}/user/register` : '';
-        this._passwordResetUrl = base ? `${base}/user/password/reset` : '';
+        this._newUserUrl = this.config?.register_url || (base ? `${base}/user/register` : '');
+        this._passwordResetUrl = this.config?.password_reset_url || (base ? `${base}/user/password/reset` : '');
         const linksWrap = document.getElementById('login-links');
         if (linksWrap) linksWrap.style.display = 'flex';
 

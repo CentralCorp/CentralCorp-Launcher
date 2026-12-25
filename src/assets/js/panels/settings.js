@@ -43,6 +43,7 @@ import {
     setMicrosoftCape,
     setCloseBehavior,
 } from '../utils/tauri-bridge.js';
+import { appendSafeRichText } from '../utils/ui-layout.js';
 import {
     MinecraftSkinViewer3D,
     resolveAccountSkinSources,
@@ -927,12 +928,8 @@ class Settings {
         if (addAccBtn) addAccBtn.innerHTML = `<i class="fas fa-plus"></i> <span>${escapeHtml(t('add_account'))}</span>`;
         const ramTitle = document.getElementById('ram-title');
         if (ramTitle) ramTitle.textContent = t('ram_settings');
-        const formatRichOrPlain = (val) => {
-            const s = String(val ?? '');
-            return s.includes('<') ? s : escapeHtml(s).replace(/\n/g, '<br>');
-        };
         const ramInfo = document.getElementById('ram-info');
-        if (ramInfo) ramInfo.innerHTML = formatRichOrPlain(t('ram_detailed_info'));
+        if (ramInfo) appendSafeRichText(ramInfo, t('ram_detailed_info'));
         const unit = t('ram_unit') !== 'ram_unit' ? t('ram_unit') : 'GB';
         const totalRam = document.getElementById('total-ram');
         if (totalRam) {
@@ -958,7 +955,7 @@ class Settings {
         const modsTitle = document.getElementById('mods-title');
         if (modsTitle) modsTitle.textContent = t('optional_mods');
         const modsInfo = document.getElementById('mods-info');
-        if (modsInfo) modsInfo.innerHTML = formatRichOrPlain(t('mods_detailed_info'));
+        if (modsInfo) appendSafeRichText(modsInfo, t('mods_detailed_info'));
         const skinTitle = document.getElementById('skin-title');
         if (skinTitle && !skinTitle.dataset.ccPlayerName) skinTitle.textContent = t('skin');
         else if (skinTitle && skinTitle.dataset.ccPlayerName) {

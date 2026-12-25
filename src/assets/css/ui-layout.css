@@ -320,11 +320,39 @@
     gap: 8px;
 }
 
-.tab-btn-css.cc-has-custom-content,
-#add-account-btn.cc-has-custom-content {
+.tab-btn-css.cc-has-custom-content {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+}
+
+#add-account-btn.cc-has-custom-content,
+#save-tab.cc-has-custom-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* Detached non-moving rail for settings tabs when settings_sidebar backdrop is moved freely */
+.cc-settings-tabs-float {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 160px;
+    height: 100%;
+    padding: 50px 12px 20px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: transparent;
+    border: 0;
+    pointer-events: none;
+    z-index: 12;
+}
+.cc-settings-tabs-float > * {
+    pointer-events: auto;
 }
 
 /* Custom advert marquee element (no forced min-height) */
