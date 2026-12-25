@@ -295,12 +295,16 @@
 #play-btn.cc-has-custom-content {
     font-size: 13px;
     font-weight: 700;
+    line-height: 1.15;
     color: #fff;
     gap: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 4px 8px;
+    overflow: hidden;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
 }
 #settings-btn.cc-has-custom-content,
 #instance-selector-btn.cc-has-custom-content {
@@ -310,14 +314,51 @@
     gap: 6px;
     font-size: 12px;
     font-weight: 600;
+    line-height: 1.15;
     padding: 4px 8px;
+    overflow: hidden;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
 }
-#login-btn.cc-has-custom-content,
+#login-btn.cc-has-custom-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.15;
+    overflow: hidden;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+}
+#login-btn.cc-layout-free-el,
+#cancel-login-btn.cc-layout-free-el {
+    padding: 4px 10px;
+}
 #microsoft-login-btn.cc-has-custom-content {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    overflow: hidden;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+}
+#cancel-login-btn.cc-has-custom-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.15;
+    overflow: hidden;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
 }
 
 .tab-btn-css.cc-has-custom-content {
@@ -325,13 +366,23 @@
     align-items: center;
     padding: 0 10px;
     gap: 7px;
+    overflow: hidden;
+    box-sizing: border-box;
 }
 
-#add-account-btn.cc-has-custom-content {
+#add-account-btn.cc-has-custom-content,
+#add-account-btn.cc-layout-free-el {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.15;
+    padding: 4px 8px;
+    overflow: hidden;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
 }
 
 #save-tab.cc-has-custom-content {
@@ -341,6 +392,55 @@
     padding: 0 8px;
     gap: 6px;
     font-size: 12px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+/* Login card stays exact 420x580 glass backdrop when login elements are positioned freely */
+.login-card-main.cc-login-card-detached {
+    width: min(420px, calc(100vw - 40px)) !important;
+    height: min(580px, calc(100vh - 56px)) !important;
+    max-height: none !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+}
+.login-header.cc-layout-free-el {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+#azuriom-auth-section.cc-layout-free-el {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    overflow: hidden;
+}
+#azuriom-auth-section.cc-layout-free-el .login-input {
+    padding: 10px 14px;
+}
+#microsoft-auth-section.cc-layout-free-el {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    overflow: hidden;
+}
+#microsoft-auth-section.cc-layout-free-el > #microsoft-login-btn {
+    width: 100%;
+    height: 100%;
+    padding: 4px 10px;
+    box-sizing: border-box;
+}
+#password-reset-link.cc-layout-free-el,
+#new-user-link.cc-layout-free-el,
+#cancel-login-btn.cc-layout-free-el {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }
 
 /* Preserve flex/grid slot geometry when user hides a control in UI Studio */

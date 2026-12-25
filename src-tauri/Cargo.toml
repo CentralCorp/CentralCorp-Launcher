@@ -1,6 +1,6 @@
 [package]
 name = "centralcorp-launcher"
-version = "5.0.0-preview.8"
+version = "5.0.0-preview.9"
 description = "CentralCorp Desktop Minecraft Launcher (Tauri v2 + Rust)"
 authors = ["CentralCorp", "Riptiaz", "Boulldogo", "Vexato", "Luuxis"]
 edition = "2021"

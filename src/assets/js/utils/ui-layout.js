@@ -869,12 +869,14 @@ function applySystemButtonCustomization(target, item) {
             }
         }
     } else if (item.id === 'login_microsoft_section') {
+        if (target.style.display === 'none') return;
         const msBtn = target.querySelector('#microsoft-login-btn');
         if (msBtn) {
             const msSpan = msBtn.querySelector('#microsoft-login-text');
             const fallback = (msSpan && msSpan.textContent && msSpan.textContent.trim())
                 ? msSpan.textContent.trim()
-                : getDefaultTranslatedLabel(msBtn, 'Microsoft');
+                : getDefaultTranslatedLabel(msBtn, '');
+            if (!fallback && !locText && !hasCustomIcon && !hasCustomMode) return;
             msBtn.classList.add('cc-has-custom-content');
             populateButtonNode(msBtn, item, fallback, false);
             const newSpan = msBtn.querySelector('span:not(.cc-svg-ico)');
@@ -982,8 +984,14 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                     target.removeAttribute('tabindex');
                 }
             }
-            if (item.id === 'maintenance_notice' || item.id === 'login_cancel_btn') {
-                // Keep reserved/contextual visibility controlled by updatePlayButtonState() / Settings Add Account flow
+            if (
+                item.id === 'maintenance_notice' ||
+                item.id === 'login_cancel_btn' ||
+                item.id === 'login_azuriom_form' ||
+                item.id === 'login_microsoft_section' ||
+                item.id === 'login_button'
+            ) {
+                // Keep contextual visibility controlled by updatePlayButtonState() / login.configureAuthMode() / Add Account flow
                 if (wasUserHidden) {
                     target.style.removeProperty('display');
                 }
@@ -1265,13 +1273,19 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
     applyScreen(layout.elements?.home, HOME_SELECTOR_MAP, homeLayers);
     applyScreen(layout.elements?.login, LOGIN_SELECTOR_MAP, loginLayers);
     const loginEls = Array.isArray(layout.elements?.login) ? layout.elements.login : [];
+    const anyLoginFree = loginEls.some((it) => it && it.type === 'system' && it.layout?.mode === 'free');
+    const loginCardMain = document.querySelector('.panel.login .login-card-main');
+    if (loginCardMain) {
+        loginCardMain.classList.toggle('cc-login-card-detached', anyLoginFree);
+    }
     const loginDetached = loginEls.some((it) =>
         it && (it.id === 'login_azuriom_form' || it.id === 'login_button' || it.id === 'login_microsoft_section')
         && it.layout?.mode === 'free'
     );
     const authDivider = document.getElementById('auth-divider');
-    if (authDivider && loginDetached) {
-        authDivider.style.display = 'none';
+    const rawAuthMode = String(config?.auth_mode || '').toLowerCase();
+    if (authDivider) {
+        authDivider.style.display = (rawAuthMode === 'both' && !loginDetached) ? 'flex' : 'none';
     }
     applyScreen(layout.elements?.settings, SETTINGS_SELECTOR_MAP, settingsLayers);
     ensureSettingsTabObserver();
