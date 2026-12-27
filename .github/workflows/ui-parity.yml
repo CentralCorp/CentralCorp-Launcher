@@ -1,0 +1,62 @@
+name: UI Parity & Pixel Diff
+
+on:
+  push:
+    branches: [ master, main, v2-rework, v2-opti ]
+    paths:
+      - 'src/**'
+      - 'preview/**'
+      - 'scripts/sync-preview-bundle.mjs'
+      - 'tests/parity/**'
+      - '.github/workflows/ui-parity.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'preview/**'
+      - 'scripts/sync-preview-bundle.mjs'
+      - 'tests/parity/**'
+  workflow_dispatch:
+
+jobs:
+  parity:
+    name: Chromium 1:1 Parity & Pixel Diff
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Check out CentralCorp-Launcher
+        uses: actions/checkout@v4
+        with:
+          path: CentralCorp/CentralCorp-Launcher
+
+      - name: Check out centralpanel-v2 (if accessible)
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: CentralCorp/centralpanel-v2
+          ref: ${{ github.ref_name }}
+          path: CentralCorp/centralpanel-v2
+
+      - name: Check out centralcorp-panel-plugin (if accessible)
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: CentralCorp/centralcorp-panel-plugin
+          ref: ${{ github.ref_name }}
+          path: CentralCorp/centralcorp-panel-plugin
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run automated 1:1 parity & pixel-diff suite
+        working-directory: CentralCorp/CentralCorp-Launcher
+        run: node tests/parity/verify-parity.mjs
+
+      - name: Upload parity screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-parity-screenshots
+          path: CentralCorp/CentralCorp-Launcher/tests/parity/artifacts/
+          retention-days: 14

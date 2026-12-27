@@ -2,7 +2,7 @@
     "name": "conflictura",
     "preductname": "Conflictura Launcher",
     "productName": "Conflictura Launcher",
-    "version": "5.0.0-preview.9",
+    "version": "5.0.0-preview.10",
     "description": "Conflictura modded server launcher",
     "author": "Riptiaz/Boulldogo/Vexato/Luuxis",
     "env": "panel",
@@ -12,7 +12,10 @@
         "start": "tauri dev",
         "dev": "tauri dev",
         "build": "tauri build",
-        "tauri": "tauri"
+        "tauri": "tauri",
+        "sync:preview": "node scripts/sync-preview-bundle.mjs",
+        "check:preview": "node scripts/sync-preview-bundle.mjs --check",
+        "parity": "node tests/parity/verify-parity.mjs"
     },
     "license": "CC0",
     "devDependencies": {
