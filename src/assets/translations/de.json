@@ -133,5 +133,11 @@
     "logs_copy_id": "ID kopieren",
     "logs_copied": "Kopiert!",
     "logs_empty": "Noch keine Logs aufgezeichnet.",
-    "logs_error": "Logs konnten nicht gesendet werden. Bitte später erneut versuchen."
+    "logs_error": "Logs konnten nicht gesendet werden. Bitte später erneut versuchen.",
+    "auth_guard_outdated_launcher": "Dein Launcher ist veraltet. Bitte aktualisiere ihn, um zu spielen.",
+    "auth_guard_invalid_build_hash": "Dieser Launcher-Build ist nicht autorisiert. Bitte lade die offizielle Version herunter.",
+    "auth_guard_maintenance": "Dieser Server befindet sich derzeit in Wartung.",
+    "auth_guard_account_banned": "Dein Konto ist auf diesem Server gesperrt.",
+    "auth_guard_not_whitelisted": "Dein Konto steht nicht auf der Whitelist dieser Instanz.",
+    "auth_guard_error": "Die Sicherheitsüberprüfung ist fehlgeschlagen. Bitte später erneut versuchen."
 }

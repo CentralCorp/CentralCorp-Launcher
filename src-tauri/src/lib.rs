@@ -1,3 +1,4 @@
+pub mod auth_guard_ipc;
 pub mod commands;
 pub mod meta;
 pub mod mods;
@@ -71,6 +72,7 @@ pub fn run() {
                             state.terminate_child_processes();
                         }
                         if is_destroyed {
+                            state.shutdown_auth_guard();
                             state.shutdown_discord_rpc();
                         }
                     });

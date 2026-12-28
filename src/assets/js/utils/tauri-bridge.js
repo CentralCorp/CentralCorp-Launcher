@@ -243,11 +243,17 @@ export async function syncOptionalMods(dataDirectoryOrOpts, instance_slug = 'def
     });
 }
 
-export async function launchInstance(options, close_behavior = 'close-launcher', mods_url = null) {
+export async function launchInstance(
+    options,
+    close_behavior = 'close-launcher',
+    mods_url = null,
+    auth_guard = null
+) {
     return invoke('launch_instance', {
         options,
         close_behavior,
         mods_url: mods_url || null,
+        auth_guard: auth_guard || null,
     });
 }
 

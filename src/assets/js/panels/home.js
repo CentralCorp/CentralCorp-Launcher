@@ -584,7 +584,9 @@ class Home {
                     ? this.activeInstance?.mods_url || this.getFallbackModsUrl(this.activeInstance?.slug)
                     : null;
 
-                await launchInstance(opts, this.currentCloseBehavior, modsUrl);
+                const authGuard = this.activeInstance?.auth_guard || this.config?.auth_guard || null;
+
+                await launchInstance(opts, this.currentCloseBehavior, modsUrl, authGuard);
                 window.dispatchEvent(
                     new CustomEvent('instance-launch-started', {
                         detail: { instance: this.activeInstance },
@@ -821,6 +823,27 @@ class Home {
         );
     }
 
+    formatLaunchErrorMessage(rawMessage) {
+        const msg = String(rawMessage || '');
+        const lower = msg.toLowerCase();
+        const codeMap = [
+            ['auth_guard_outdated_launcher', 'auth_guard_outdated_launcher'],
+            ['auth_guard_invalid_build_hash', 'auth_guard_invalid_build_hash'],
+            ['auth_guard_maintenance', 'auth_guard_maintenance'],
+            ['auth_guard_account_banned', 'auth_guard_account_banned'],
+            ['auth_guard_not_whitelisted', 'auth_guard_not_whitelisted'],
+        ];
+        for (const [prefix, key] of codeMap) {
+            if (lower.includes(prefix)) {
+                return t(key) || msg;
+            }
+        }
+        if (lower.includes('auth_guard_')) {
+            return t('auth_guard_error') || msg;
+        }
+        return msg;
+    }
+
     handleLaunchError(message, info, progressBar, playBtn) {
         this.isLaunching = false;
         this._hasHandledFirstData = false;
@@ -828,17 +851,21 @@ class Home {
         showWindow().catch(() => {});
         resetWindowProgress();
         progressBar.style.display = 'none';
+        const displayMessage = this.formatLaunchErrorMessage(message);
+        const isAuthGuardError = String(message || '').toLowerCase().includes('auth_guard_');
         info.style.display = 'none';
         playBtn.style.display = '';
-        info.textContent = t('verification');
+        playBtn.title = isAuthGuardError ? displayMessage : '';
+        info.textContent = isAuthGuardError ? displayMessage : t('verification');
         new logger('Launcher', '#7289da');
-        console.error('Launch error:', message);
+        console.error('Launch error:', displayMessage);
         window.dispatchEvent(
             new CustomEvent('instance-launched-closed', {
                 detail: {
                     slug: this.activeInstance?.slug || 'default',
                     instance: this.activeInstance || null,
                     error: true,
+                    errorMessage: displayMessage,
                 },
             })
         );

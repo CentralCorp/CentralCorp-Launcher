@@ -133,5 +133,11 @@
     "logs_copy_id": "Copier l'ID",
     "logs_copied": "Copié !",
     "logs_empty": "Aucun log enregistré pour le moment.",
-    "logs_error": "Impossible d'envoyer les logs. Réessayez plus tard."
+    "logs_error": "Impossible d'envoyer les logs. Réessayez plus tard.",
+    "auth_guard_outdated_launcher": "Votre launcher est obsolète. Veuillez le mettre à jour pour jouer.",
+    "auth_guard_invalid_build_hash": "Cette version du launcher n'est pas autorisée. Téléchargez la version officielle.",
+    "auth_guard_maintenance": "Ce serveur est actuellement en maintenance.",
+    "auth_guard_account_banned": "Votre compte est banni de ce serveur.",
+    "auth_guard_not_whitelisted": "Votre compte n'est pas sur la liste blanche de cette instance.",
+    "auth_guard_error": "La vérification de sécurité a échoué. Réessayez plus tard."
 }

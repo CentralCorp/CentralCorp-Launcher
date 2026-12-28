@@ -11,6 +11,12 @@ use minecraft_rust_core::auth::microsoft::MicrosoftClient;
 use minecraft_rust_core::auth::{
     AuthAccount, MinecraftProfile, RoleInfo, SkinInfo, SkinVariant, UserInfo,
 };
+use minecraft_rust_core::auth_guard::{
+    cleanup_stale_ticket_files, compute_binary_sha256, derive_jwks_url, derive_ticket_url,
+    generate_ipc_token, request_ticket, resolve_provider_name, write_ephemeral_ticket_file,
+    AuthGuardConfig, AuthGuardTicketRequest, HandoffTicketFile, ENV_IPC_TOKEN, ENV_IPC_URL,
+    ENV_JWKS_URL, ENV_TICKET_FILE,
+};
 use minecraft_rust_core::config::LaunchOptions;
 use minecraft_rust_core::events::LaunchEvent;
 use minecraft_rust_core::launch::Launcher;
@@ -21,6 +27,7 @@ use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::auth_guard_ipc::AuthGuardIpcSession;
 use crate::meta::{
     evaluate_github_release, normalize_remote_config, parse_github_owner_repo, read_launcher_meta,
     resolve_remote_config_url, round_bytes_to_half_gb, AppUpdateInfo, LauncherMeta,
@@ -1278,6 +1285,201 @@ pub async fn sync_optional_mods(
 // 8. Game Launch Orchestration & Event Streaming (`launch-event`)
 // ---------------------------------------------------------------------------
 
+struct AuthGuardLaunchHandle {
+    ticket_file: Option<PathBuf>,
+    ipc_token: Option<String>,
+}
+
+fn resolve_effective_auth_guard_config(
+    explicit: Option<AuthGuardConfig>,
+    state: &LauncherState,
+    instance_slug: &str,
+) -> Option<AuthGuardConfig> {
+    if let Some(cfg) = explicit {
+        return Some(cfg);
+    }
+
+    let cached = state.cached_remote_config_entry()?.config;
+    if let Some(instances) = cached.get("instances").and_then(|v| v.as_array()) {
+        if let Some(inst_cfg) = instances
+            .iter()
+            .find(|inst| {
+                inst.get("slug")
+                    .and_then(|s| s.as_str())
+                    .map(|s| s.eq_ignore_ascii_case(instance_slug))
+                    .unwrap_or(false)
+            })
+            .and_then(|inst| inst.get("auth_guard"))
+            .and_then(|ag| serde_json::from_value::<AuthGuardConfig>(ag.clone()).ok())
+        {
+            return Some(inst_cfg);
+        }
+    }
+
+    cached
+        .get("auth_guard")
+        .and_then(|ag| serde_json::from_value::<AuthGuardConfig>(ag.clone()).ok())
+}
+
+async fn cached_current_exe_sha256() -> String {
+    static BINARY_HASH: tokio::sync::OnceCell<String> = tokio::sync::OnceCell::const_new();
+    BINARY_HASH
+        .get_or_init(|| async {
+            match std::env::current_exe() {
+                Ok(exe_path) => match compute_binary_sha256(&exe_path).await {
+                    Ok(hash) => hash,
+                    Err(err) => {
+                        tracing::warn!("Auth-Guard failed to hash launcher binary: {err}");
+                        String::new()
+                    }
+                },
+                Err(err) => {
+                    tracing::warn!("Auth-Guard failed to resolve launcher binary path: {err}");
+                    String::new()
+                }
+            }
+        })
+        .await
+        .clone()
+}
+
+async fn prepare_auth_guard_launch(
+    state: &LauncherState,
+    meta: &LauncherMeta,
+    cfg: &AuthGuardConfig,
+    account: &AuthAccount,
+    instance_slug: &str,
+    instance_dir: &std::path::Path,
+    close_behavior: &str,
+    extra_env: &mut std::collections::HashMap<String, String>,
+) -> Result<AuthGuardLaunchHandle, String> {
+    let mut handle = AuthGuardLaunchHandle {
+        ticket_file: None,
+        ipc_token: None,
+    };
+
+    if !cfg.is_active() {
+        return Ok(handle);
+    }
+
+    if account.meta.offline == Some(true)
+        || account.access_token.trim().is_empty()
+        || account.access_token.trim() == "0"
+    {
+        return Ok(handle);
+    }
+
+    let Some(provider) = resolve_provider_name(&account.meta.account_type) else {
+        return Ok(handle);
+    };
+
+    let is_azuriom = meta.env.eq_ignore_ascii_case("azuriom");
+    let base = meta.settings_url.trim().trim_end_matches('/');
+
+    let ticket_url = cfg
+        .ticket_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| (!base.is_empty()).then(|| derive_ticket_url(base, is_azuriom)));
+
+    let jwks_url = cfg
+        .jwks_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| (!base.is_empty()).then(|| derive_jwks_url(base, is_azuriom)));
+
+    let Some(ticket_url) = ticket_url else {
+        if cfg.is_strict() {
+            return Err(
+                "auth_guard_missing_url: Auth-Guard ticket URL is not configured".to_string(),
+            );
+        }
+        tracing::warn!("Auth-Guard permissive mode: missing ticket URL, skipping ticket issuance");
+        return Ok(handle);
+    };
+
+    if let Some(ref jwks) = jwks_url {
+        extra_env.insert(ENV_JWKS_URL.to_string(), jwks.clone());
+    }
+
+    let binary_hash = cached_current_exe_sha256().await;
+
+    let ticket_req = AuthGuardTicketRequest {
+        provider: provider.to_string(),
+        access_token: account.access_token.clone(),
+        instance: instance_slug.to_string(),
+        launcher_version: meta.version.clone(),
+        binary_hash: binary_hash.clone(),
+    };
+
+    let ticket_resp = match request_ticket(state.http(), &ticket_url, &ticket_req).await {
+        Ok(resp) => resp,
+        Err(err) => {
+            if cfg.is_strict() {
+                return Err(format!("{}: {}", err.prefixed_code(), err));
+            }
+            tracing::warn!(
+                "Auth-Guard permissive mode: ticket request failed ({}): {}",
+                err.code(),
+                err
+            );
+            return Ok(handle);
+        }
+    };
+
+    let handoff =
+        HandoffTicketFile::from_response(&ticket_resp, meta.version.clone(), binary_hash.clone());
+    match write_ephemeral_ticket_file(instance_dir, &handoff).await {
+        Ok(ticket_path) => {
+            state.register_auth_ticket_file(ticket_path.clone());
+            extra_env.insert(
+                ENV_TICKET_FILE.to_string(),
+                ticket_path.to_string_lossy().into_owned(),
+            );
+            handle.ticket_file = Some(ticket_path);
+        }
+        Err(err) => {
+            if cfg.is_strict() {
+                return Err(format!("{}: {}", err.prefixed_code(), err));
+            }
+            tracing::warn!(
+                "Auth-Guard permissive mode: failed to write handoff ticket file: {err}"
+            );
+        }
+    }
+
+    if !close_behavior.trim().eq_ignore_ascii_case("close-launcher") {
+        match state.ensure_auth_guard_ipc_server().await {
+            Ok(server) => {
+                let ipc_token = generate_ipc_token();
+                server.register_session(
+                    ipc_token.clone(),
+                    AuthGuardIpcSession {
+                        provider: provider.to_string(),
+                        access_token: account.access_token.clone(),
+                        instance: instance_slug.to_string(),
+                        ticket_url,
+                        launcher_version: meta.version.clone(),
+                        binary_hash,
+                    },
+                );
+                extra_env.insert(ENV_IPC_URL.to_string(), server.ticket_url());
+                extra_env.insert(ENV_IPC_TOKEN.to_string(), ipc_token.clone());
+                handle.ipc_token = Some(ipc_token);
+            }
+            Err(err) => {
+                tracing::warn!("Auth-Guard loopback IPC server failed to start: {err}");
+            }
+        }
+    }
+
+    Ok(handle)
+}
+
 #[tauri::command(rename_all = "snake_case")]
 pub async fn launch_instance(
     app: AppHandle,
@@ -1285,6 +1487,7 @@ pub async fn launch_instance(
     mut options: LaunchOptions,
     close_behavior: String,
     mods_url: Option<String>,
+    auth_guard: Option<AuthGuardConfig>,
 ) -> Result<u32, String> {
     // Always protect `<instance_dir>/launcher_config` from bundle cleaner deletion
     if !options
@@ -1295,13 +1498,20 @@ pub async fn launch_instance(
         options.ignored.push("launcher_config".to_string());
     }
 
+    let instance_dir = options.game_dir();
+    cleanup_stale_ticket_files(&instance_dir);
+
     state.set_close_behavior(&close_behavior);
 
     let tracked_pid_slot = Arc::new(Mutex::new(0_u32));
+    let tracked_ticket_slot = Arc::new(Mutex::new(Option::<PathBuf>::None));
+    let tracked_ipc_slot = Arc::new(Mutex::new(Option::<String>::None));
     let already_closed = Arc::new(AtomicBool::new(false));
     let last_taskbar_state = Arc::new(Mutex::new((0_u8, 0_u64)));
 
     let cb_pid_slot = Arc::clone(&tracked_pid_slot);
+    let cb_ticket_slot = Arc::clone(&tracked_ticket_slot);
+    let cb_ipc_slot = Arc::clone(&tracked_ipc_slot);
     let cb_already_closed = Arc::clone(&already_closed);
     let cb_taskbar = Arc::clone(&last_taskbar_state);
     let cb_state = state.inner().clone();
@@ -1327,6 +1537,16 @@ pub async fn launch_instance(
                     cb_state.remove_child_pid(*guard);
                 }
             }
+            if let Ok(mut guard) = cb_ticket_slot.lock() {
+                if let Some(path) = guard.take() {
+                    cb_state.remove_auth_ticket_file(&path);
+                }
+            }
+            if let Ok(mut guard) = cb_ipc_slot.lock() {
+                if let Some(token) = guard.take() {
+                    cb_state.revoke_auth_guard_ipc_token(&token);
+                }
+            }
         }
 
         let _ = cb_app.emit("launch-event", &event);
@@ -1337,9 +1557,12 @@ pub async fn launch_instance(
         .instance_slug()
         .unwrap_or_else(|| "default".to_string());
     let post_prepare_modded = options.url.is_some();
+    let account_snapshot = options.authenticator.clone();
+    let effective_auth_guard =
+        resolve_effective_auth_guard_config(auth_guard, state.inner(), &post_prepare_slug);
 
     let launcher = Launcher::new(options);
-    let prepared = match launcher.prepare(Arc::clone(&callback)).await {
+    let mut prepared = match launcher.prepare(Arc::clone(&callback)).await {
         Ok(prep) => prep,
         Err(err) => {
             clear_taskbar_progress(&app);
@@ -1360,9 +1583,61 @@ pub async fn launch_instance(
         .await;
     }
 
+    // Request a fresh Auth-Guard v1 ticket right before spawning the JVM so short-lived
+    // tickets do not expire during asset/mod downloads.
+    let auth_guard_handle = if let Some(ref ag_cfg) = effective_auth_guard {
+        let meta = match read_launcher_meta() {
+            Ok(m) => m,
+            Err(err) => {
+                clear_taskbar_progress(&app);
+                return Err(err);
+            }
+        };
+        match prepare_auth_guard_launch(
+            state.inner(),
+            &meta,
+            ag_cfg,
+            &account_snapshot,
+            &post_prepare_slug,
+            &instance_dir,
+            &close_behavior,
+            &mut prepared.extra_env,
+        )
+        .await
+        {
+            Ok(handle) => handle,
+            Err(err) => {
+                clear_taskbar_progress(&app);
+                return Err(err);
+            }
+        }
+    } else {
+        AuthGuardLaunchHandle {
+            ticket_file: None,
+            ipc_token: None,
+        }
+    };
+
+    if let Ok(mut guard) = tracked_ticket_slot.lock() {
+        *guard = auth_guard_handle.ticket_file.clone();
+    }
+    if let Ok(mut guard) = tracked_ipc_slot.lock() {
+        *guard = auth_guard_handle.ipc_token.clone();
+    }
+
     let pid = match launcher.spawn_prepared(&prepared, callback).await {
         Ok(pid) => pid,
         Err(err) => {
+            if let Ok(mut guard) = tracked_ticket_slot.lock() {
+                if let Some(path) = guard.take() {
+                    state.remove_auth_ticket_file(&path);
+                }
+            }
+            if let Ok(mut guard) = tracked_ipc_slot.lock() {
+                if let Some(token) = guard.take() {
+                    state.revoke_auth_guard_ipc_token(&token);
+                }
+            }
             clear_taskbar_progress(&app);
             return Err(err.to_string());
         }
@@ -2757,5 +3032,276 @@ mod tests {
 
         server.abort();
     }
+
+    #[test]
+    fn test_resolve_effective_auth_guard_config_precedence() {
+        let state = LauncherState::new();
+        let cached = json!({
+            "auth_guard": {
+                "enabled": true,
+                "mode": "permissive",
+                "ticket_url": "https://panel.example.com/utils/auth-guard/ticket"
+            },
+            "instances": [
+                {
+                    "slug": "survival",
+                    "auth_guard": {
+                        "enabled": true,
+                        "mode": "strict"
+                    }
+                },
+                {
+                    "slug": "creative"
+                }
+            ]
+        });
+        state.store_remote_config(None, cached);
+
+        // Per-instance overrides global
+        let surv = resolve_effective_auth_guard_config(None, &state, "survival").unwrap();
+        assert!(surv.is_active());
+        assert!(surv.is_strict());
+
+        // Instance without override falls back to global
+        let crea = resolve_effective_auth_guard_config(None, &state, "creative").unwrap();
+        assert!(crea.is_active());
+        assert!(!crea.is_strict());
+
+        // Explicit argument overrides both
+        let explicit = AuthGuardConfig {
+            enabled: false,
+            mode: "off".to_string(),
+            ..Default::default()
+        };
+        let resolved =
+            resolve_effective_auth_guard_config(Some(explicit), &state, "survival").unwrap();
+        assert!(!resolved.is_active());
+    }
+
+    #[tokio::test]
+    async fn test_prepare_auth_guard_launch_modes_and_ipc_gating() {
+        let ticket = "ccag1.eyJ2IjoxLCJraWQiOiIxNjVkOWJmMjhjMmM5NDFhIiwianRpIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1Iiwic3ViIjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIiwibmFtZSI6IlJpcHRpYXoiLCJwcm92aWRlciI6Im1pY3Jvc29mdCIsImluc3RhbmNlIjoic3Vydml2YWwiLCJsdmVyIjoiMi41LjAiLCJiaGFzaCI6IiIsImlhdCI6MTc5ODQ5ODAwMCwiZXhwIjoxNzk4NDk4MDYwfQ.A_m_nxUz2ptbX79rRoaw0Ss7039idaQfXV7SxLWIPiqXDRTuepyhhPOKZ3foNHrMtB6GhsShzXieLB8QKsjQCA";
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let last_path = Arc::new(Mutex::new(String::new()));
+        let return_err = Arc::new(AtomicBool::new(false));
+        let last_path_srv = Arc::clone(&last_path);
+        let return_err_srv = Arc::clone(&return_err);
+
+        let srv = tokio::spawn(async move {
+            loop {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    break;
+                };
+                let mut buf = vec![0u8; 4096];
+                let n = stream.read(&mut buf).await.unwrap_or(0);
+                if n == 0 {
+                    continue;
+                }
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let first_line = req.lines().next().unwrap_or("");
+                let path = first_line.split_whitespace().nth(1).unwrap_or("");
+                *last_path_srv.lock().unwrap() = path.to_string();
+
+                let (status, body) = if return_err_srv.load(Ordering::SeqCst) {
+                    (
+                        "426 Upgrade Required",
+                        json!({"ok": false, "code": "outdated_launcher", "message": "Update required"})
+                            .to_string(),
+                    )
+                } else {
+                    (
+                        "200 OK",
+                        json!({
+                            "ok": true,
+                            "ticket": ticket,
+                            "jti": "11111111-2222-4333-8444-555555555555",
+                            "kid": "165d9bf28c2c941a",
+                            "uuid": "550e8400-e29b-41d4-a716-446655440000",
+                            "username": "Riptiaz",
+                            "provider": "microsoft",
+                            "instance": "survival",
+                            "expires_at": 1798498060
+                        })
+                        .to_string(),
+                    )
+                };
+                let resp = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(resp.as_bytes()).await;
+                let _ = stream.flush().await;
+            }
+        });
+
+        let state = LauncherState::new();
+        let tmp = tempfile::tempdir().unwrap();
+        let base = format!("http://{addr}");
+        let meta_panel = LauncherMeta {
+            name: "centralcorp".to_string(),
+            product_name: "CentralCorp".to_string(),
+            version: "5.0.0-preview.21".to_string(),
+            env: "panel".to_string(),
+            settings_url: base.clone(),
+            user_subpath: String::new(),
+            platform: "linux".to_string(),
+            arch: "x64".to_string(),
+            is_dev: false,
+            data_root: tmp.path().to_string_lossy().into_owned(),
+            repository: None,
+        };
+        let meta_az = LauncherMeta {
+            env: "azuriom".to_string(),
+            ..meta_panel.clone()
+        };
+
+        let ms_account = AuthAccount {
+            access_token: "ms-secret-token".to_string(),
+            client_token: "cli".to_string(),
+            refresh_token: None,
+            expires_at: None,
+            uuid: "550e8400-e29b-41d4-a716-446655440000".to_string(),
+            name: "Riptiaz".to_string(),
+            user_properties: "{}".to_string(),
+            meta: AccountMeta {
+                online: true,
+                account_type: "Microsoft".to_string(),
+                offline: Some(false),
+                access_token_expires_in: None,
+                demo: None,
+            },
+            user_info: None,
+            profile: None,
+            xbox: None,
+        };
+        let offline_account = AuthAccount {
+            access_token: "0".to_string(),
+            meta: AccountMeta {
+                online: false,
+                account_type: "Offline".to_string(),
+                offline: Some(true),
+                access_token_expires_in: None,
+                demo: None,
+            },
+            ..ms_account.clone()
+        };
+
+        let strict_cfg = AuthGuardConfig {
+            enabled: true,
+            mode: "strict".to_string(),
+            ..Default::default()
+        };
+
+        // 1. Offline account is skipped cleanly
+        let mut env_off = std::collections::HashMap::new();
+        let h_off = prepare_auth_guard_launch(
+            &state,
+            &meta_panel,
+            &strict_cfg,
+            &offline_account,
+            "survival",
+            tmp.path(),
+            "open-launcher",
+            &mut env_off,
+        )
+        .await
+        .unwrap();
+        assert!(h_off.ticket_file.is_none());
+        assert!(env_off.is_empty());
+
+        // 2. Panel mode derives /utils/auth-guard/ticket; close-launcher omits IPC vars
+        let mut env_close = std::collections::HashMap::new();
+        let h_close = prepare_auth_guard_launch(
+            &state,
+            &meta_panel,
+            &strict_cfg,
+            &ms_account,
+            "survival",
+            tmp.path(),
+            "close-launcher",
+            &mut env_close,
+        )
+        .await
+        .unwrap();
+        assert_eq!(*last_path.lock().unwrap(), "/utils/auth-guard/ticket");
+        assert!(env_close.contains_key(ENV_TICKET_FILE));
+        assert_eq!(
+            env_close.get(ENV_JWKS_URL).map(String::as_str),
+            Some(format!("{base}/utils/auth-guard/jwks").as_str())
+        );
+        assert!(!env_close.contains_key(ENV_IPC_URL));
+        assert!(!env_close.contains_key(ENV_IPC_TOKEN));
+        let ticket_path = h_close.ticket_file.unwrap();
+        assert!(ticket_path.exists());
+        state.remove_auth_ticket_file(&ticket_path);
+        assert!(!ticket_path.exists());
+
+        // 3. Azuriom mode derives /api/centralcorp/auth-guard/ticket; open-launcher attaches IPC vars
+        let mut env_open = std::collections::HashMap::new();
+        let h_open = prepare_auth_guard_launch(
+            &state,
+            &meta_az,
+            &strict_cfg,
+            &ms_account,
+            "survival",
+            tmp.path(),
+            "open-launcher",
+            &mut env_open,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            *last_path.lock().unwrap(),
+            "/api/centralcorp/auth-guard/ticket"
+        );
+        assert!(env_open.contains_key(ENV_TICKET_FILE));
+        assert!(env_open.get(ENV_IPC_URL).unwrap().starts_with("http://127.0.0.1:"));
+        assert!(h_open.ipc_token.is_some());
+
+        // 4. Strict failure returns auth_guard_outdated_launcher error
+        return_err.store(true, Ordering::SeqCst);
+        let mut env_strict_err = std::collections::HashMap::new();
+        let strict_err = prepare_auth_guard_launch(
+            &state,
+            &meta_panel,
+            &strict_cfg,
+            &ms_account,
+            "survival",
+            tmp.path(),
+            "open-launcher",
+            &mut env_strict_err,
+        )
+        .await
+        .err()
+        .unwrap();
+        assert!(strict_err.starts_with("auth_guard_outdated_launcher:"));
+
+        // 5. Permissive failure logs warning and continues
+        let perm_cfg = AuthGuardConfig {
+            enabled: true,
+            mode: "permissive".to_string(),
+            ..Default::default()
+        };
+        let mut env_perm = std::collections::HashMap::new();
+        let h_perm = prepare_auth_guard_launch(
+            &state,
+            &meta_panel,
+            &perm_cfg,
+            &ms_account,
+            "survival",
+            tmp.path(),
+            "open-launcher",
+            &mut env_perm,
+        )
+        .await
+        .unwrap();
+        assert!(h_perm.ticket_file.is_none());
+        assert!(h_perm.ipc_token.is_none());
+
+        state.shutdown_auth_guard();
+        srv.abort();
+    }
 }
+
 

@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -6,6 +7,7 @@ use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::auth_guard_ipc::AuthGuardIpcServer;
 use crate::mods::sanitize_instance_slug;
 use crate::news::NewsItem;
 
@@ -67,11 +69,15 @@ struct LauncherStateInner {
     child_pids: Mutex<HashSet<u32>>,
     close_behavior: Mutex<String>,
     discord_rpc: Mutex<Option<DiscordRpcSession>>,
+    auth_guard_tickets: Mutex<HashSet<PathBuf>>,
+    auth_guard_ipc: Mutex<Option<Arc<AuthGuardIpcServer>>>,
+    auth_guard_ipc_lock: tokio::sync::Mutex<()>,
 }
 
 /// Shared Tauri managed state tracking HTTP client, bootstrap caches (`remote_config`,
 /// `included_news`, `mods_by_instance`), serialized optional-mods disk I/O, spawned Minecraft
-/// Java PIDs, close behavior (`close-launcher`, `close-all`, `open-launcher`), and Discord RPC.
+/// Java PIDs, close behavior (`close-launcher`, `close-all`, `open-launcher`), Discord RPC,
+/// and Auth-Guard v1 ephemeral tickets + loopback IPC refresh server.
 #[derive(Clone)]
 pub struct LauncherState {
     inner: Arc<LauncherStateInner>,
@@ -105,6 +111,9 @@ impl LauncherState {
                 child_pids: Mutex::new(HashSet::new()),
                 close_behavior: Mutex::new("close-launcher".to_string()),
                 discord_rpc: Mutex::new(None),
+                auth_guard_tickets: Mutex::new(HashSet::new()),
+                auth_guard_ipc: Mutex::new(None),
+                auth_guard_ipc_lock: tokio::sync::Mutex::new(()),
             }),
         }
     }
@@ -332,6 +341,72 @@ impl LauncherState {
                 let _ = session.client.clear_activity();
                 let _ = session.client.close();
             }
+        }
+    }
+
+    /// Tracks an ephemeral Auth-Guard ticket file so it is deleted on child exit or shutdown.
+    pub fn register_auth_ticket_file(&self, path: PathBuf) {
+        if let Ok(mut guard) = self.inner.auth_guard_tickets.lock() {
+            guard.insert(path);
+        }
+    }
+
+    /// Removes and best-effort deletes a tracked ephemeral Auth-Guard ticket file.
+    pub fn remove_auth_ticket_file(&self, path: &Path) {
+        if let Ok(mut guard) = self.inner.auth_guard_tickets.lock() {
+            guard.remove(path);
+        }
+        minecraft_rust_core::auth_guard::remove_ticket_file_best_effort(path);
+    }
+
+    /// Returns the running loopback Auth-Guard IPC server, starting it once per launcher session.
+    pub async fn ensure_auth_guard_ipc_server(&self) -> Result<Arc<AuthGuardIpcServer>, String> {
+        if let Ok(guard) = self.inner.auth_guard_ipc.lock() {
+            if let Some(existing) = guard.as_ref() {
+                return Ok(Arc::clone(existing));
+            }
+        }
+
+        let _init_guard = self.inner.auth_guard_ipc_lock.lock().await;
+        if let Ok(guard) = self.inner.auth_guard_ipc.lock() {
+            if let Some(existing) = guard.as_ref() {
+                return Ok(Arc::clone(existing));
+            }
+        }
+
+        let server = Arc::new(AuthGuardIpcServer::start(self.inner.http.clone()).await?);
+        if let Ok(mut guard) = self.inner.auth_guard_ipc.lock() {
+            *guard = Some(Arc::clone(&server));
+        }
+        Ok(server)
+    }
+
+    /// Revokes a single IPC session token after its child Minecraft process exits.
+    pub fn revoke_auth_guard_ipc_token(&self, token: &str) {
+        let server_opt = self
+            .inner
+            .auth_guard_ipc
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(Arc::clone));
+        if let Some(server) = server_opt {
+            server.revoke_session(token);
+        }
+    }
+
+    /// Aborts the loopback Auth-Guard IPC server and deletes all tracked ephemeral ticket files.
+    pub fn shutdown_auth_guard(&self) {
+        let server_opt = self.inner.auth_guard_ipc.lock().ok().and_then(|mut g| g.take());
+        if let Some(server) = server_opt {
+            server.shutdown();
+        }
+
+        let ticket_paths: Vec<PathBuf> = match self.inner.auth_guard_tickets.lock() {
+            Ok(mut guard) => guard.drain().collect(),
+            Err(_) => return,
+        };
+        for path in ticket_paths {
+            minecraft_rust_core::auth_guard::remove_ticket_file_best_effort(&path);
         }
     }
 }

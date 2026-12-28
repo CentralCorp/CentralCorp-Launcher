@@ -133,5 +133,11 @@
     "logs_copy_id": "Copiar ID",
     "logs_copied": "¡Copiado!",
     "logs_empty": "Aún no hay registros guardados.",
-    "logs_error": "Error al enviar los registros. Inténtalo más tarde."
+    "logs_error": "Error al enviar los registros. Inténtalo más tarde.",
+    "auth_guard_outdated_launcher": "Tu launcher está desactualizado. Actualízalo para jugar en este servidor.",
+    "auth_guard_invalid_build_hash": "Esta compilación del launcher no está autorizada. Descarga la versión oficial.",
+    "auth_guard_maintenance": "Este servidor está actualmente en mantenimiento.",
+    "auth_guard_account_banned": "Tu cuenta está baneada de este servidor.",
+    "auth_guard_not_whitelisted": "Tu cuenta no está en la lista blanca de esta instancia.",
+    "auth_guard_error": "La verificación de seguridad falló. Inténtalo más tarde."
 }

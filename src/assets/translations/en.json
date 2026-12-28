@@ -133,5 +133,11 @@
     "logs_copy_id": "Copy ID",
     "logs_copied": "Copied!",
     "logs_empty": "No logs recorded yet.",
-    "logs_error": "Failed to send logs. Please try again later."
+    "logs_error": "Failed to send logs. Please try again later.",
+    "auth_guard_outdated_launcher": "Your launcher is outdated. Please update to play on this server.",
+    "auth_guard_invalid_build_hash": "This launcher build is not authorized. Please download the official release.",
+    "auth_guard_maintenance": "This server is currently under maintenance.",
+    "auth_guard_account_banned": "Your account is banned from this server.",
+    "auth_guard_not_whitelisted": "Your account is not whitelisted on this instance.",
+    "auth_guard_error": "Security verification failed. Please try again later."
 }
