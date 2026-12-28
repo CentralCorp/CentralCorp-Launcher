@@ -344,6 +344,7 @@ const PROTECTED_SETTINGS_IDS: &[(&str, bool)] = &[
     ("settings_lang_panel", false),
     ("settings_logs_tab", true),
     ("settings_logs_title", true),
+    ("settings_logs_info", true),
     ("settings_logs_viewer", true),
     ("settings_logs_refresh_btn", true),
     ("settings_logs_send_btn", true),

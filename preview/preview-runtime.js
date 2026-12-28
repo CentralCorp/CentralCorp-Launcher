@@ -76,6 +76,7 @@ const SELECTOR_MAPS = {
         settings_lang_selector: '#lang-selector-card',
         settings_lang_panel: { selector: '.panel.settings .tabs-settings-content', index: 5 },
         settings_logs_title: '#logs-title',
+        settings_logs_info: '#logs-info',
         settings_logs_viewer: '#logs-viewer',
         settings_logs_refresh_btn: '#logs-refresh-btn',
         settings_logs_send_btn: '#logs-send-btn',
@@ -121,6 +122,7 @@ const SETTINGS_CAT_MAP = {
     settings_lang_selector: 'lang',
     settings_lang_panel: 'lang',
     settings_logs_title: 'logs',
+    settings_logs_info: 'logs',
     settings_logs_viewer: 'logs',
     settings_logs_refresh_btn: 'logs',
     settings_logs_send_btn: 'logs',
@@ -434,6 +436,7 @@ function hydrateSettingsMock(state) {
         ['mods-tab', 'fas fa-layer-group', t('optional_mods')],
         ['skin-tab', 'fas fa-tshirt', t('skin')],
         ['lang-tab', 'fas fa-globe', t('language')],
+        ['logs-tab', 'fas fa-file-alt', t('logs')],
         ['save-tab', 'fas fa-save', t('save')],
     ];
     for (const [id, iconCls, label] of tabMap) {
@@ -577,13 +580,36 @@ function hydrateSettingsMock(state) {
     const langInfo = document.getElementById('lang-info');
     if (langInfo) langInfo.textContent = t('language_desc');
     const langSel = document.getElementById('language-select');
+    const logsTitle = document.getElementById('logs-title');
+    if (logsTitle) logsTitle.textContent = t('logs_title');
+    const logsInfo = document.getElementById('logs-info');
+    if (logsInfo) logsInfo.textContent = t('logs_info');
+    const logsRefreshBtn = document.getElementById('logs-refresh-btn');
+    if (logsRefreshBtn) {
+        logsRefreshBtn.textContent = '';
+        logsRefreshBtn.appendChild(el('i', { className: 'fas fa-sync-alt' }));
+        logsRefreshBtn.appendChild(document.createTextNode(' '));
+        logsRefreshBtn.appendChild(el('span', { textContent: t('logs_refresh') }));
+    }
+    const logsSendBtn = document.getElementById('logs-send-btn');
+    if (logsSendBtn) {
+        logsSendBtn.textContent = '';
+        logsSendBtn.appendChild(el('i', { className: 'fas fa-paper-plane' }));
+        logsSendBtn.appendChild(document.createTextNode(' '));
+        logsSendBtn.appendChild(el('span', { textContent: t('logs_send') }));
+    }
     const logsViewer = document.getElementById('logs-viewer');
     if (logsViewer && !logsViewer.textContent.trim()) {
         logsViewer.textContent = '[12:00:01] [LAUNCHER] Starting instance...\n[12:00:03] [MC] Setting user: ***\n[12:00:04] [MC] Loaded session UUID=***';
     }
     const logsRep = document.getElementById('logs-report-id');
+    const logsLabel = document.getElementById('logs-report-label');
     const logsCode = document.getElementById('logs-report-code');
+    const logsCopy = document.getElementById('logs-copy-btn');
+    if (logsLabel) logsLabel.textContent = t('logs_sent');
+    if (logsCopy) logsCopy.textContent = t('logs_copy_id');
     if (logsRep && logsCode) {
+        logsRep.style.display = 'flex';
         logsCode.textContent = 'CC-8F3K-92M1';
     }
     if (langSel) {
