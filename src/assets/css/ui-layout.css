@@ -396,15 +396,19 @@
     box-sizing: border-box;
 }
 
-/* Login card stays exact 420x580 glass backdrop when login elements are positioned freely (unless login_card itself is moved/resized) */
+/* Login card preserves its exact natural width/height via .cc-flow-placeholder when login elements enter free mode */
 .login-card-main.cc-login-card-detached:not(.cc-layout-free-el) {
     width: min(420px, calc(100vw - 40px)) !important;
-    height: min(580px, calc(100vh - 56px)) !important;
     max-height: none !important;
 }
 .login-card-main.cc-login-card-detached {
-    padding: 0 !important;
     overflow: hidden !important;
+}
+.cc-flow-placeholder {
+    visibility: hidden !important;
+    pointer-events: none !important;
+    flex-shrink: 0 !important;
+    box-sizing: border-box !important;
 }
 .login-header.cc-layout-free-el {
     display: flex;
@@ -430,6 +434,8 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+    margin: 0;
+    box-sizing: border-box;
     overflow: visible;
 }
 #auth-divider.cc-layout-free-el {

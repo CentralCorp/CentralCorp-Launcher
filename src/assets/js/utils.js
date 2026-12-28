@@ -702,7 +702,13 @@ export function updatePlayerWidgets(account, cfg) {
 
     const roleName = account?.user_info?.role?.name || null;
     if (sidebarRole) {
-        if (sidebarRole.dataset.ccUserHidden !== '1' && showRole && roleName) {
+        if (sidebarRole.dataset.ccUserHidden === '1') {
+            sidebarRole.style.removeProperty('display');
+            sidebarRole.classList.add('cc-user-hidden');
+            sidebarRole.style.visibility = 'hidden';
+            sidebarRole.style.pointerEvents = 'none';
+            if (!sidebarRole.textContent) sidebarRole.textContent = '\u00A0';
+        } else if (showRole && roleName) {
             sidebarRole.style.display = '';
             sidebarRole.textContent = roleName;
         } else {
@@ -713,7 +719,13 @@ export function updatePlayerWidgets(account, cfg) {
 
     if (monnaieEl) {
         const pts = account?.user_info?.monnaie ?? account?.user_info?.money ?? 0;
-        if (monnaieEl.dataset.ccUserHidden !== '1' && showMoney) {
+        if (monnaieEl.dataset.ccUserHidden === '1') {
+            monnaieEl.style.removeProperty('display');
+            monnaieEl.classList.add('cc-user-hidden');
+            monnaieEl.style.visibility = 'hidden';
+            monnaieEl.style.pointerEvents = 'none';
+            if (!monnaieEl.textContent) monnaieEl.textContent = '\u00A0';
+        } else if (showMoney) {
             monnaieEl.style.display = '';
             monnaieEl.textContent = `${pts} pts`;
         } else {

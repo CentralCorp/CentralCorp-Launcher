@@ -249,8 +249,8 @@ const LOGIN_SELECTOR_MAP = {
     login_header: '.login-header',
     login_info: '#info-login',
     login_azuriom_form: '#azuriom-auth-section',
-    login_username_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(1)',
-    login_password_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(2)',
+    login_username_field: '#login-username-group',
+    login_password_field: '#login-password-group',
     login_button: '#login-btn',
     login_auth_divider: '#auth-divider',
     login_microsoft_desc: '#microsoft-auth-desc',
@@ -278,9 +278,9 @@ const SETTINGS_SELECTOR_MAP = {
     settings_ram_panel: { selector: '.panel.settings .tabs-settings-content', index: 1 },
     settings_launch_title: '#launch-title',
     settings_launch_options: '.panel.settings .launch-options-container',
-    settings_launch_close: { selector: '.panel.settings .launch-option', index: 0 },
-    settings_launch_close_all: { selector: '.panel.settings .launch-option', index: 1 },
-    settings_launch_open: { selector: '.panel.settings .launch-option', index: 2 },
+    settings_launch_close: '#launch-opt-close',
+    settings_launch_close_all: '#launch-opt-close-all',
+    settings_launch_open: '#launch-opt-open',
     settings_launch_panel: { selector: '.panel.settings .tabs-settings-content', index: 2 },
     settings_mods_title: '#mods-title',
     settings_mods_info: '#mods-info',
@@ -325,13 +325,42 @@ let lastAccountsPanelItem = null;
 
 function rememberOriginalMount(node) {
     if (node && !originalMounts.has(node) && node.parentNode) {
-        originalMounts.set(node, { parent: node.parentNode, next: node.nextSibling });
+        originalMounts.set(node, { parent: node.parentNode, next: node.nextSibling, placeholder: null });
     }
+}
+
+function ensureFlowPlaceholder(node) {
+    const info = node && originalMounts.get(node);
+    if (!info || info.placeholder || !node.parentNode || node.parentNode !== info.parent) return;
+    const rect = node.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
+    const ph = document.createElement('div');
+    ph.className = 'cc-flow-placeholder';
+    ph.setAttribute('aria-hidden', 'true');
+    ph.style.width = `${rect.width}px`;
+    ph.style.height = `${rect.height}px`;
+    if (cs) {
+        ph.style.marginTop = cs.marginTop;
+        ph.style.marginRight = cs.marginRight;
+        ph.style.marginBottom = cs.marginBottom;
+        ph.style.marginLeft = cs.marginLeft;
+    }
+    info.parent.insertBefore(ph, node);
+    info.placeholder = ph;
 }
 
 function restoreOriginalMount(node) {
     const info = node && originalMounts.get(node);
     if (!info || !info.parent || !info.parent.isConnected) return;
+    if (info.placeholder) {
+        if (info.placeholder.parentNode === info.parent) {
+            info.parent.insertBefore(node, info.placeholder);
+        }
+        info.placeholder.remove();
+        info.placeholder = null;
+        return;
+    }
     if (node.parentNode === info.parent) return;
     if (info.next && info.next.parentNode === info.parent) {
         info.parent.insertBefore(node, info.next);
@@ -915,6 +944,46 @@ function applySystemElementStyles(target, item, theme) {
             const op = clamp(style.opacity, 0.1, 1);
             if (op < 1) target.style.opacity = String(op);
             else target.style.removeProperty('opacity');
+        }
+        const popoverEl = target.querySelector('#instance-popover');
+        const popoverHeaderEl = target.querySelector('#instance-popover-header');
+        const popCfg = item.content?.popover && typeof item.content.popover === 'object'
+            ? item.content.popover
+            : {};
+        if (popoverEl) {
+            popoverEl.classList.toggle('cc-hide-header', popCfg.show_header === false);
+            popoverEl.classList.toggle('cc-hide-icon', popCfg.show_icon === false);
+            popoverEl.classList.toggle('cc-hide-desc', popCfg.show_desc === false);
+            popoverEl.classList.toggle('cc-hide-version', popCfg.show_version === false);
+            popoverEl.classList.toggle('cc-hide-loader', popCfg.show_loader === false);
+            popoverEl.classList.toggle('cc-hide-dot', popCfg.show_dot === false);
+            if (typeof popCfg.width === 'number' && popCfg.width >= 200) {
+                popoverEl.style.width = `${clamp(popCfg.width, 200, 460)}px`;
+            } else {
+                popoverEl.style.removeProperty('width');
+            }
+            const popVars = {
+                '--cc-pop-bg': popCfg.bg,
+                '--cc-pop-border': popCfg.border_color,
+                '--cc-pop-radius': typeof popCfg.radius === 'number' ? `${clamp(popCfg.radius, 0, 32)}px` : '',
+                '--cc-pop-card-bg': popCfg.card_bg,
+                '--cc-pop-card-border': popCfg.card_border,
+                '--cc-pop-active-bg': popCfg.active_bg,
+                '--cc-pop-active-border': popCfg.active_border,
+                '--cc-pop-icon-bg': popCfg.icon_bg,
+                '--cc-pop-pill-bg': popCfg.pill_bg,
+                '--cc-pop-pill-color': popCfg.pill_color,
+                '--cc-pop-dot-color': popCfg.dot_color,
+                '--cc-pop-title-color': popCfg.title_color,
+            };
+            for (const [k, v] of Object.entries(popVars)) {
+                if (v) popoverEl.style.setProperty(k, v);
+                else popoverEl.style.removeProperty(k);
+            }
+        }
+        if (popoverHeaderEl) {
+            const locHeader = pickI18nLocal(popCfg.header_text, popCfg.header_text_i18n);
+            if (locHeader) popoverHeaderEl.textContent = locHeader;
         }
         return;
     }
@@ -1620,14 +1689,22 @@ function applySystemButtonCustomization(target, item) {
     }
 }
 
-function resolveTargetNode(spec) {
-    if (!spec) return null;
-    if (typeof spec === 'string') return document.querySelector(spec);
-    if (typeof spec === 'object' && spec.selector) {
-        const list = document.querySelectorAll(spec.selector);
-        return list[spec.index || 0] || null;
+function resolveTargetNode(spec, id = '') {
+    if (id) {
+        const stamped = document.querySelector(`[data-cc-sys-id="${CSS.escape(id)}"]`);
+        if (stamped) return stamped;
     }
-    return null;
+    if (!spec) return null;
+    let node = null;
+    if (typeof spec === 'string') node = document.querySelector(spec);
+    else if (typeof spec === 'object' && spec.selector) {
+        const list = document.querySelectorAll(spec.selector);
+        node = list[spec.index || 0] || null;
+    }
+    if (node && id && !node.dataset.ccSysId) {
+        node.dataset.ccSysId = id;
+    }
+    return node;
 }
 
 function applySystemElements(items, selectorMap, theme, customLayerHost, handlers) {
@@ -1664,7 +1741,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
         }
 
         const spec = selectorMap[item.id];
-        const target = resolveTargetNode(spec);
+        const target = resolveTargetNode(spec, item.id);
         if (!target) return;
 
         rememberOriginalMount(target);
@@ -1680,6 +1757,9 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                 target.style.visibility = 'hidden';
                 target.style.pointerEvents = 'none';
                 target.setAttribute('aria-hidden', 'true');
+                if ((item.id === 'player_role' || item.id === 'player_money') && !target.textContent) {
+                    target.textContent = '\u00A0';
+                }
                 if (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'INPUT') {
                     target.tabIndex = -1;
                 }
@@ -1749,6 +1829,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
             if (selectorMap === HOME_SELECTOR_MAP && homeContent && target.parentNode !== homeContent) {
                 homeContent.appendChild(target);
             } else if (selectorMap === LOGIN_SELECTOR_MAP && loginContent && target.parentNode !== loginContent) {
+                if (item.id !== 'login_card') ensureFlowPlaceholder(target);
                 loginContent.appendChild(target);
             } else if (selectorMap === SETTINGS_SELECTOR_MAP && settingsContent && item.id !== 'settings_sidebar') {
                 if (item.id.endsWith('_panel')) {
@@ -1760,7 +1841,10 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                     const tabIdx = origPanel ? settingsTabPanels.indexOf(origPanel) : -1;
                     if (tabIdx >= 0) {
                         const freeLayer = getOrCreateSettingsFreeLayer(settingsContent, tabIdx);
-                        if (target.parentNode !== freeLayer) freeLayer.appendChild(target);
+                        if (target.parentNode !== freeLayer) {
+                            if (item.id.startsWith('settings_launch_')) ensureFlowPlaceholder(target);
+                            freeLayer.appendChild(target);
+                        }
                     } else if (target.closest('.tabs-settings-btn, .cc-settings-tabs-float')) {
                         settingsContent.appendChild(target);
                     }
@@ -1992,21 +2076,10 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
     if (loginCardMain) {
         loginCardMain.classList.toggle('cc-login-card-detached', anyLoginFree);
     }
-    const loginDetached = loginEls.some((it) =>
-        it && (
-            it.id === 'login_azuriom_form' ||
-            it.id === 'login_username_field' ||
-            it.id === 'login_password_field' ||
-            it.id === 'login_button' ||
-            it.id === 'login_microsoft_section'
-        ) && it.layout?.mode === 'free'
-    );
-    const dividerItem = loginEls.find((it) => it && it.id === 'login_auth_divider');
-    const dividerFree = Boolean(dividerItem && dividerItem.layout?.mode === 'free');
     const authDivider = document.getElementById('auth-divider');
     const rawAuthMode = String(config?.auth_mode || '').toLowerCase();
     if (authDivider && authDivider.dataset.ccUserHidden !== '1') {
-        authDivider.style.display = (rawAuthMode === 'both' && (!loginDetached || dividerFree)) ? 'flex' : 'none';
+        authDivider.style.display = rawAuthMode === 'both' ? 'flex' : 'none';
     }
     applyScreen(layout.elements?.settings, SETTINGS_SELECTOR_MAP, settingsLayers);
     ensureSettingsTabObserver();

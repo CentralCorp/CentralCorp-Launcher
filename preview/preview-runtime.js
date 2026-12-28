@@ -30,8 +30,8 @@ const SELECTOR_MAPS = {
         login_header: '.login-header',
         login_info: '#info-login',
         login_azuriom_form: '#azuriom-auth-section',
-        login_username_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(1)',
-        login_password_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(2)',
+        login_username_field: '#login-username-group',
+        login_password_field: '#login-password-group',
         login_button: '#login-btn',
         login_auth_divider: '#auth-divider',
         login_microsoft_desc: '#microsoft-auth-desc',
@@ -58,9 +58,9 @@ const SELECTOR_MAPS = {
         settings_ram_panel: { selector: '.panel.settings .tabs-settings-content', index: 1 },
         settings_launch_title: '#launch-title',
         settings_launch_options: '.panel.settings .launch-options-container',
-        settings_launch_close: { selector: '.panel.settings .launch-option', index: 0 },
-        settings_launch_close_all: { selector: '.panel.settings .launch-option', index: 1 },
-        settings_launch_open: { selector: '.panel.settings .launch-option', index: 2 },
+        settings_launch_close: '#launch-opt-close',
+        settings_launch_close_all: '#launch-opt-close-all',
+        settings_launch_open: '#launch-opt-open',
         settings_launch_panel: { selector: '.panel.settings .tabs-settings-content', index: 2 },
         settings_mods_title: '#mods-title',
         settings_mods_info: '#mods-info',
@@ -149,14 +149,22 @@ function el(tag, attrs = {}, children = []) {
     return node;
 }
 
-function resolveTargetNode(spec) {
-    if (!spec) return null;
-    if (typeof spec === 'string') return document.querySelector(spec);
-    if (typeof spec === 'object' && spec.selector) {
-        const list = document.querySelectorAll(spec.selector);
-        return list[spec.index || 0] || null;
+function resolveTargetNode(spec, id = '') {
+    if (id) {
+        const stamped = document.querySelector(`[data-cc-sys-id="${CSS.escape(id)}"]`);
+        if (stamped) return stamped;
     }
-    return null;
+    if (!spec) return null;
+    let node = null;
+    if (typeof spec === 'string') node = document.querySelector(spec);
+    else if (typeof spec === 'object' && spec.selector) {
+        const list = document.querySelectorAll(spec.selector);
+        node = list[spec.index || 0] || null;
+    }
+    if (node && id && !node.dataset.ccSysId) {
+        node.dataset.ccSysId = id;
+    }
+    return node;
 }
 
 function pickLang(layout, editLang) {
@@ -625,7 +633,7 @@ function measureAndReport() {
                 const cat = SETTINGS_CAT_MAP[id];
                 if (cat && cat !== currentState.settingsCategory) continue;
             }
-            const node = resolveTargetNode(spec);
+            const node = resolveTargetNode(spec, id);
             checkNode(id, node, false);
         }
         const activePanel = document.querySelector(`.panel.${pageId}`);
@@ -711,12 +719,32 @@ async function render(nextState = {}) {
     return measureAndReport();
 }
 
+function insertDragPlaceholder(node) {
+    if (!node || !node.parentNode || node.dataset.ccHasPh === '1') return;
+    const rect = node.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
+    const ph = document.createElement('div');
+    ph.className = 'cc-flow-placeholder';
+    ph.setAttribute('aria-hidden', 'true');
+    ph.style.width = `${rect.width}px`;
+    ph.style.height = `${rect.height}px`;
+    if (cs) {
+        ph.style.marginTop = cs.marginTop;
+        ph.style.marginRight = cs.marginRight;
+        ph.style.marginBottom = cs.marginBottom;
+        ph.style.marginLeft = cs.marginLeft;
+    }
+    node.parentNode.insertBefore(ph, node);
+    node.dataset.ccHasPh = '1';
+}
+
 function patchElementRect({ id, layout }) {
     if (!id || !layout) return;
     const pageId = currentState.pageId || 'home';
     let target = document.querySelector(`[data-cc-id="${CSS.escape(id)}"]`);
     if (!target && SELECTOR_MAPS[pageId] && SELECTOR_MAPS[pageId][id]) {
-        target = resolveTargetNode(SELECTOR_MAPS[pageId][id]);
+        target = resolveTargetNode(SELECTOR_MAPS[pageId][id], id);
     }
     if (!target) return;
     if (pageId === 'home') {
@@ -728,14 +756,11 @@ function patchElementRect({ id, layout }) {
         if (id !== 'login_card') {
             const host = document.querySelector('.panel.login .login-content');
             if (host && target.parentNode !== host && !target.classList.contains('cc-custom-el')) {
+                insertDragPlaceholder(target);
                 host.appendChild(target);
             }
             const cardMain = document.querySelector('.panel.login .login-card-main');
             if (cardMain) cardMain.classList.add('cc-login-card-detached');
-        }
-        const divider = document.getElementById('auth-divider');
-        if (divider && (id === 'login_azuriom_form' || id === 'login_username_field' || id === 'login_password_field' || id === 'login_button' || id === 'login_microsoft_section')) {
-            divider.style.display = 'none';
         }
     } else if (pageId === 'settings' && id !== 'settings_sidebar' && !target.classList.contains('cc-custom-el')) {
         const settingsContent = document.querySelector('.panel.settings .settings-content');
@@ -756,7 +781,10 @@ function patchElementRect({ id, layout }) {
                             settingsContent.appendChild(layer);
                         }
                         layer.classList.add('active');
-                        layer.appendChild(target);
+                        if (target.parentNode !== layer) {
+                            if (id.startsWith('settings_launch_')) insertDragPlaceholder(target);
+                            layer.appendChild(target);
+                        }
                     }
                 } else if (target.closest('.tabs-settings-btn, .cc-settings-tabs-float')) {
                     settingsContent.appendChild(target);

@@ -882,6 +882,109 @@ async function main() {
         assert(accCheck.avatarSize === '42px' && accCheck.cardBg === '#111827' && accCheck.nameColor === 'rgb(253, 224, 71)', `account card vars failed: ${JSON.stringify(accCheck)}`);
         assert(accCheck.hasDelSvg && accCheck.hasActiveBd && accCheck.hasHoverBg, `account delete icon/states failed: ${JSON.stringify(accCheck)}`);
         console.log('  OK adv-check: account card full toggles, colors, sizing, delete icon & hover/active');
+
+        // ---- G. Drag Stability, Popover Options & Click-Only, Overlap Selection, Hidden Role Slot Preservation ----
+        // G1: Dragging login_username_field must NOT swap with or move login_password_field
+        await cdp.setViewport(1280, 720);
+        await cdp.navigate(`${url}/preview/index.html`);
+        const baseLogin = await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: clone(DEFAULT_LAYOUT), pageId: 'login', authMode: 'both' })})`);
+        const dragLoginLayout = clone(DEFAULT_LAYOUT);
+        dragLoginLayout.elements.login.find((e) => e.id === 'login_username_field').layout = { mode: 'free', x: 10, y: 20, w: 26.6, h: 9.0 };
+        const afterLoginDrag = await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: dragLoginLayout, pageId: 'login', authMode: 'both' })})`);
+        assert(Math.abs(afterLoginDrag.rects.login_username_field.px.x - 1280 * 0.10) <= 1.5, `username dragged X wrong: ${afterLoginDrag.rects.login_username_field.px.x}`);
+        assert(Math.abs(afterLoginDrag.rects.login_password_field.px.y - baseLogin.rects.login_password_field.px.y) <= 2, `password jumped when username moved: ${baseLogin.rects.login_password_field.px.y} -> ${afterLoginDrag.rects.login_password_field.px.y}`);
+        // Also simulate repeated live drag patch frames (cc-preview:patch) on login_username_field
+        await cdp.navigate(`${url}/preview/index.html`);
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: clone(DEFAULT_LAYOUT), pageId: 'login', authMode: 'both' })})`);
+        const patchCheck = await cdp.eval(`(() => {
+            window.postMessage({ type: 'cc-preview:patch', payload: { id: 'login_username_field', layout: { x: 12, y: 18, w: 26, h: 9 } } }, window.location.origin);
+            window.postMessage({ type: 'cc-preview:patch', payload: { id: 'login_username_field', layout: { x: 15, y: 22, w: 26, h: 9 } } }, window.location.origin);
+            return new Promise((res) => setTimeout(() => {
+                const u = document.getElementById('login-username-group');
+                const p = document.getElementById('login-password-group');
+                res({
+                    uFree: u.classList.contains('cc-layout-free-el'),
+                    pFree: p.classList.contains('cc-layout-free-el'),
+                    uLeft: u.style.left,
+                    pY: Math.round(p.getBoundingClientRect().top),
+                });
+            }, 60));
+        })()`);
+        assert(patchCheck.uFree && !patchCheck.pFree && patchCheck.uLeft === '15%', `live login patch corrupted password/username: ${JSON.stringify(patchCheck)}`);
+        assert(Math.abs(patchCheck.pY - baseLogin.rects.login_password_field.px.y) <= 2, `live login patch shifted password: ${patchCheck.pY} vs ${baseLogin.rects.login_password_field.px.y}`);
+        console.log('  OK reg-check: login username/password drag & patch stability (no swap, no sibling jump)');
+
+        // G2: Instance popover hidden by default + all 6 cc-hide-* toggles applied identically in 1:1 preview
+        const popLayout = clone(DEFAULT_LAYOUT);
+        const instItem = popLayout.elements.home.find((e) => e.id === 'instance_selector');
+        instItem.content = {
+            ...(instItem.content || {}),
+            popover: {
+                header_text: 'Mes Serveurs',
+                width: 340,
+                bg: '#111827',
+                show_header: false,
+                show_icon: false,
+                show_desc: false,
+                show_version: false,
+                show_loader: false,
+                show_dot: false,
+            },
+        };
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: popLayout, pageId: 'home', previewPopover: false })})`);
+        const popClosed = await cdp.eval(`document.getElementById('instance-popover').classList.contains('open')`);
+        assert(!popClosed, 'instance popover should be closed when previewPopover=false');
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: popLayout, pageId: 'home', previewPopover: true })})`);
+        const popCheck = await cdp.eval(`(() => {
+            const p = document.getElementById('instance-popover');
+            return {
+                open: p.classList.contains('open'),
+                headerText: document.getElementById('instance-popover-header').textContent,
+                width: p.style.width,
+                hHeader: getComputedStyle(p.querySelector('.instance-popover-header')).display === 'none',
+                hIcon: getComputedStyle(p.querySelector('.instance-card-icon-wrap')).display === 'none',
+                hDesc: getComputedStyle(p.querySelector('.instance-card-desc')).display === 'none',
+                hVer: getComputedStyle(p.querySelector('.instance-meta-pill.version')).display === 'none',
+                hLoader: getComputedStyle(p.querySelector('.instance-meta-pill.loader')).display === 'none',
+                hDot: getComputedStyle(p.querySelector('.instance-card-check')).display === 'none',
+            };
+        })()`);
+        assert(popCheck.open && popCheck.headerText === 'Mes Serveurs' && popCheck.width === '340px', `popover props failed: ${JSON.stringify(popCheck)}`);
+        assert(popCheck.hHeader && popCheck.hIcon && popCheck.hDesc && popCheck.hVer && popCheck.hLoader && popCheck.hDot, `popover hide toggles failed: ${JSON.stringify(popCheck)}`);
+        console.log('  OK reg-check: instance popover click-only default & all 6 toggles applied in 1:1 preview');
+
+        // G3: Studio overlap selection — Main Server remains clickable even when News feed is selected underneath
+        if (hasPanelRepo) {
+            await cdp.setViewport(1440, 900);
+            await cdp.navigate(`${url}/studio-test.html`);
+            await new Promise((r) => setTimeout(r, 800));
+            const overlapCheck = await cdp.eval(`(() => {
+                const news = document.querySelector('#cc-canvas-surface .cc-canvas-el[data-el-id="news_section"]');
+                const srv = document.querySelector('#cc-canvas-surface .cc-canvas-el[data-el-id="server_status"]');
+                if (!news || !srv) return { ok: false, reason: 'missing' };
+                news.classList.add('selected');
+                const nr = news.getBoundingClientRect();
+                srv.style.left = ((nr.left - document.getElementById('cc-canvas-surface').getBoundingClientRect().left + 60) / document.getElementById('cc-canvas-surface').getBoundingClientRect().width * 100) + '%';
+                srv.style.top = ((nr.top - document.getElementById('cc-canvas-surface').getBoundingClientRect().top + 40) / document.getElementById('cc-canvas-surface').getBoundingClientRect().height * 100) + '%';
+                srv.scrollIntoView({ block: 'center' });
+                const sr = srv.getBoundingClientRect();
+                const hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
+                const hitId = hit?.closest?.('.cc-canvas-el')?.dataset?.elId || null;
+                return { ok: hitId === 'server_status', hitId, newsIsContainer: news.classList.contains('is-container-hitbox') };
+            })()`);
+            assert(overlapCheck.ok && overlapCheck.newsIsContainer, `Main Server blocked by selected News feed: ${JSON.stringify(overlapCheck)}`);
+            console.log('  OK reg-check: Main Server stays clickable even over selected News feed');
+        }
+
+        // G4: Hiding player_role preserves player_money vertical position
+        await cdp.setViewport(1280, 720);
+        await cdp.navigate(`${url}/preview/index.html`);
+        const baseHome = await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: clone(DEFAULT_LAYOUT), pageId: 'home' })})`);
+        const hideRoleLayout = clone(DEFAULT_LAYOUT);
+        hideRoleLayout.elements.home.find((e) => e.id === 'player_role').visible = false;
+        const afterHideRole = await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: hideRoleLayout, pageId: 'home' })})`);
+        assert(Math.abs(afterHideRole.rects.player_money.px.y - baseHome.rects.player_money.px.y) <= 1, `player_money jumped when player_role hidden: ${baseHome.rects.player_money.px.y} -> ${afterHideRole.rects.player_money.px.y}`);
+        console.log('  OK reg-check: hiding player_role keeps player_money locked in place');
     } finally {
         cdp.close();
         server.close();
