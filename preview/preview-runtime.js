@@ -48,6 +48,7 @@ const SELECTOR_MAPS = {
         settings_mods_tab: '#mods-tab',
         settings_skin_tab: '#skin-tab',
         settings_lang_tab: '#lang-tab',
+        settings_logs_tab: '#logs-tab',
         settings_save_tab: '#save-tab',
         settings_add_account_btn: '#add-account-btn',
         settings_accounts_panel: { selector: '.panel.settings .tabs-settings-content', index: 0 },
@@ -74,6 +75,12 @@ const SELECTOR_MAPS = {
         settings_lang_title: '#lang-title',
         settings_lang_selector: '#lang-selector-card',
         settings_lang_panel: { selector: '.panel.settings .tabs-settings-content', index: 5 },
+        settings_logs_title: '#logs-title',
+        settings_logs_viewer: '#logs-viewer',
+        settings_logs_refresh_btn: '#logs-refresh-btn',
+        settings_logs_send_btn: '#logs-send-btn',
+        settings_logs_report_id: '#logs-report-id',
+        settings_logs_panel: { selector: '.panel.settings .tabs-settings-content', index: 6 },
     },
 };
 
@@ -84,6 +91,7 @@ const SETTINGS_CAT_INDEX = {
     mods: 3,
     skin: 4,
     lang: 5,
+    logs: 6,
 };
 
 const SETTINGS_CAT_MAP = {
@@ -112,6 +120,12 @@ const SETTINGS_CAT_MAP = {
     settings_lang_title: 'lang',
     settings_lang_selector: 'lang',
     settings_lang_panel: 'lang',
+    settings_logs_title: 'logs',
+    settings_logs_viewer: 'logs',
+    settings_logs_refresh_btn: 'logs',
+    settings_logs_send_btn: 'logs',
+    settings_logs_report_id: 'logs',
+    settings_logs_panel: 'logs',
 };
 
 const translationCache = new Map();
@@ -563,6 +577,15 @@ function hydrateSettingsMock(state) {
     const langInfo = document.getElementById('lang-info');
     if (langInfo) langInfo.textContent = t('language_desc');
     const langSel = document.getElementById('language-select');
+    const logsViewer = document.getElementById('logs-viewer');
+    if (logsViewer && !logsViewer.textContent.trim()) {
+        logsViewer.textContent = '[12:00:01] [LAUNCHER] Starting instance...\n[12:00:03] [MC] Setting user: ***\n[12:00:04] [MC] Loaded session UUID=***';
+    }
+    const logsRep = document.getElementById('logs-report-id');
+    const logsCode = document.getElementById('logs-report-code');
+    if (logsRep && logsCode) {
+        logsCode.textContent = 'CC-8F3K-92M1';
+    }
     if (langSel) {
         langSel.textContent = '';
         langSel.appendChild(el('option', { value: 'auto', textContent: `Auto (${activeLang.toUpperCase()})` }));

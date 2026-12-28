@@ -7,6 +7,8 @@
  */
 'use strict';
 
+import { getAnonymizedLogs, setKnownSensitiveValues } from '../utils/log-anonymizer.js';
+
 import {
     config as configUtil,
     database,
@@ -953,6 +955,7 @@ class Settings {
 
         this.refreshLocalizedTexts();
         this.initLanguageSelector();
+        this.initLogsTab();
     }
 
     refreshAccountBadges() {
@@ -983,6 +986,7 @@ class Settings {
         setHtml('mods-tab', 'fas fa-puzzle-piece', t('optional_mods'));
         setHtml('skin-tab', 'fas fa-tshirt', t('skin'));
         setHtml('lang-tab', 'fas fa-globe', t('language'));
+        setHtml('logs-tab', 'fas fa-file-alt', t('logs'));
         setHtml('save-tab', 'fas fa-save', t('save'));
 
         const addAccBtn = document.getElementById('add-account-btn');
@@ -1061,6 +1065,23 @@ class Settings {
         if (dropzoneReq) dropzoneReq.textContent = t('dropzone_requirements');
         const dropzoneHoverSpan = document.querySelector('.dropzone-hover-state span');
         if (dropzoneHoverSpan) dropzoneHoverSpan.textContent = t('dropzone_drop');
+
+        const logsTitle = document.getElementById('logs-title');
+        if (logsTitle && !logsTitle.classList.contains('cc-has-custom-content')) {
+            logsTitle.textContent = t('logs_title');
+        }
+        const logsInfo = document.getElementById('logs-info');
+        if (logsInfo && !logsInfo.classList.contains('cc-has-custom-content')) {
+            logsInfo.textContent = t('logs_info');
+        }
+        setHtml('logs-refresh-btn', 'fas fa-sync-alt', t('logs_refresh'));
+        setHtml('logs-send-btn', 'fas fa-paper-plane', t('logs_send'));
+        const logsCopyBtn = document.getElementById('logs-copy-btn');
+        if (logsCopyBtn) logsCopyBtn.textContent = t('logs_copy_id');
+        const logsReportLabel = document.getElementById('logs-report-label');
+        if (logsReportLabel && !logsReportLabel.dataset.ccError) {
+            logsReportLabel.textContent = t('logs_sent');
+        }
     }
 
     initLanguageSelector() {
@@ -1121,6 +1142,131 @@ class Settings {
                 if (this._langChangePromise === p) this._langChangePromise = null;
             }
         });
+    }
+
+    async refreshLogsViewer() {
+        const viewer = document.getElementById('logs-viewer');
+        if (!viewer) return;
+        try {
+            const accounts = (await this.database?.getAll('accounts')) || [];
+            const secrets = [];
+            accounts.forEach((acc) => {
+                if (acc?.name) secrets.push(String(acc.name));
+                if (acc?.uuid) secrets.push(String(acc.uuid));
+                if (acc?.access_token) secrets.push(String(acc.access_token));
+                if (acc?.refresh_token) secrets.push(String(acc.refresh_token));
+            });
+            setKnownSensitiveValues(secrets);
+        } catch (_) {}
+        const text = getAnonymizedLogs();
+        viewer.textContent = text || t('logs_empty');
+        viewer.scrollTop = viewer.scrollHeight;
+    }
+
+    initLogsTab() {
+        const logsTabBtn = document.getElementById('logs-tab');
+        const refreshBtn = document.getElementById('logs-refresh-btn');
+        const sendBtn = document.getElementById('logs-send-btn');
+        const copyBtn = document.getElementById('logs-copy-btn');
+        const reportBox = document.getElementById('logs-report-id');
+        const reportLabel = document.getElementById('logs-report-label');
+        const reportCode = document.getElementById('logs-report-code');
+
+        if (logsTabBtn && logsTabBtn.dataset.ccLogsBound !== '1') {
+            logsTabBtn.dataset.ccLogsBound = '1';
+            logsTabBtn.addEventListener('click', () => {
+                this.refreshLogsViewer().catch(() => {});
+            });
+        }
+
+        if (refreshBtn && refreshBtn.dataset.ccBound !== '1') {
+            refreshBtn.dataset.ccBound = '1';
+            refreshBtn.addEventListener('click', () => {
+                this.refreshLogsViewer().catch(() => {});
+            });
+        }
+
+        if (copyBtn && copyBtn.dataset.ccBound !== '1') {
+            copyBtn.dataset.ccBound = '1';
+            copyBtn.addEventListener('click', async () => {
+                const code = (reportCode?.textContent || '').trim();
+                if (!code) return;
+                try {
+                    await navigator.clipboard.writeText(code);
+                    copyBtn.textContent = t('logs_copied');
+                    setTimeout(() => { copyBtn.textContent = t('logs_copy_id'); }, 1600);
+                } catch (_) {}
+            });
+        }
+
+        if (sendBtn && sendBtn.dataset.ccBound !== '1') {
+            sendBtn.dataset.ccBound = '1';
+            sendBtn.addEventListener('click', async () => {
+                await this.refreshLogsViewer();
+                const content = getAnonymizedLogs();
+                if (!content.trim()) {
+                    if (reportBox && reportLabel && reportCode) {
+                        reportBox.style.display = 'flex';
+                        reportBox.classList.add('is-error');
+                        reportLabel.dataset.ccError = '1';
+                        reportLabel.textContent = t('logs_empty');
+                        reportCode.textContent = '';
+                        if (copyBtn) copyBtn.style.display = 'none';
+                    }
+                    return;
+                }
+
+                const origHtml = sendBtn.innerHTML;
+                sendBtn.disabled = true;
+                sendBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> <span>${escapeHtml(t('logs_sending'))}</span>`;
+                try {
+                    const meta = this.meta || (await configUtil.getLauncherMeta?.()) || {};
+                    const base = String(configUtil.getPanelBaseUrl?.() || meta.settings_url || '').replace(/\/+$/, '');
+                    const isAzuriom = String(meta.env || '').toLowerCase() === 'azuriom';
+                    const endpoint = isAzuriom ? `${base}/api/centralcorp/logs` : `${base}/utils/logs`;
+
+                    const activeInst = this.activeInstance || null;
+                    const res = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify({
+                            content,
+                            source: 'combined',
+                            instance_slug: activeInst?.slug || null,
+                            launcher_version: meta.version || null,
+                            mc_version: activeInst?.game_version || activeInst?.minecraft_version || null,
+                            loader: activeInst?.loader?.type || activeInst?.loader || null,
+                            os: navigator.platform || null,
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.report_id) {
+                        throw new Error(data.message || t('logs_error'));
+                    }
+                    if (reportBox && reportLabel && reportCode) {
+                        reportBox.style.display = 'flex';
+                        reportBox.classList.remove('is-error');
+                        delete reportLabel.dataset.ccError;
+                        reportLabel.textContent = t('logs_sent');
+                        reportCode.textContent = data.report_id;
+                        reportCode.style.display = '';
+                        if (copyBtn) copyBtn.style.display = '';
+                    }
+                } catch (err) {
+                    if (reportBox && reportLabel && reportCode) {
+                        reportBox.style.display = 'flex';
+                        reportBox.classList.add('is-error');
+                        reportLabel.dataset.ccError = '1';
+                        reportLabel.textContent = err?.message || t('logs_error');
+                        reportCode.style.display = 'none';
+                        if (copyBtn) copyBtn.style.display = 'none';
+                    }
+                } finally {
+                    sendBtn.disabled = false;
+                    sendBtn.innerHTML = origHtml;
+                }
+            });
+        }
     }
 
     async initSettingsDefault() {

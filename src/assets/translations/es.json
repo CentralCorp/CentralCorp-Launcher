@@ -122,5 +122,16 @@
     "login_btn": "Iniciar sesión",
     "language": "Idioma",
     "language_desc": "Elige el idioma del launcher (automático según tu PC por defecto).",
-    "ram_unit": "GB"
+    "ram_unit": "GB",
+    "logs": "Registros",
+    "logs_title": "Registros del Launcher y Minecraft",
+    "logs_info": "La información sensible (UUID, tokens, usuario, correo, rutas locales, IPs) se oculta automáticamente.",
+    "logs_refresh": "Actualizar",
+    "logs_send": "Enviar registros",
+    "logs_sending": "Enviando...",
+    "logs_sent": "¡Registros enviados! Comparte este ID con soporte:",
+    "logs_copy_id": "Copiar ID",
+    "logs_copied": "¡Copiado!",
+    "logs_empty": "Aún no hay registros guardados.",
+    "logs_error": "Error al enviar los registros. Inténtalo más tarde."
 }

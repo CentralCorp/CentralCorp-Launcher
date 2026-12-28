@@ -122,5 +122,16 @@
     "login_btn": "Se connecter",
     "language": "Langue",
     "language_desc": "Choisissez la langue du launcher (automatique selon votre PC par défaut).",
-    "ram_unit": "Go"
+    "ram_unit": "Go",
+    "logs": "Logs",
+    "logs_title": "Logs du Launcher & Minecraft",
+    "logs_info": "Les informations sensibles (UUID, jetons, pseudo, e-mail, chemins locaux, IP) sont automatiquement masquées.",
+    "logs_refresh": "Actualiser",
+    "logs_send": "Envoyer les logs",
+    "logs_sending": "Envoi...",
+    "logs_sent": "Logs envoyés ! Transmettez cet ID au support :",
+    "logs_copy_id": "Copier l'ID",
+    "logs_copied": "Copié !",
+    "logs_empty": "Aucun log enregistré pour le moment.",
+    "logs_error": "Impossible d'envoyer les logs. Réessayez plus tard."
 }

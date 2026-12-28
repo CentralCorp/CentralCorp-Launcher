@@ -122,5 +122,16 @@
     "login_btn": "Sign in",
     "language": "Language",
     "language_desc": "Choose the launcher language (automatic from your PC by default).",
-    "ram_unit": "GB"
+    "ram_unit": "GB",
+    "logs": "Logs",
+    "logs_title": "Launcher & Minecraft Logs",
+    "logs_info": "Sensitive information (UUID, tokens, username, email, local paths, IPs) is automatically hidden.",
+    "logs_refresh": "Refresh",
+    "logs_send": "Send logs",
+    "logs_sending": "Sending...",
+    "logs_sent": "Logs sent! Share this ID with support:",
+    "logs_copy_id": "Copy ID",
+    "logs_copied": "Copied!",
+    "logs_empty": "No logs recorded yet.",
+    "logs_error": "Failed to send logs. Please try again later."
 }

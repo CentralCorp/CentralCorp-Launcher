@@ -1032,7 +1032,7 @@ async function main() {
                 origPanels: document.querySelectorAll('.panel.settings .tabs-settings-content[data-cc-orig-tab-index]').length,
             };
         })()`);
-        assert(freeTabCheck.tabIdx === '1' && freeTabCheck.layerActive && freeTabCheck.origPanels === 6, `free-mode settings tab index mismatch: ${JSON.stringify(freeTabCheck)}`);
+        assert(freeTabCheck.tabIdx === '1' && freeTabCheck.layerActive && freeTabCheck.origPanels === 7, `free-mode settings tab index mismatch: ${JSON.stringify(freeTabCheck)}`);
         console.log('  OK reg-check: free-mode settings panel + slider stay synced via immutable data-cc-orig-tab-index');
 
         // G7: Free-mode settings_sidebar keeps default tabs detached in .cc-settings-tabs-float

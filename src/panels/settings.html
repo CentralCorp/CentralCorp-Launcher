@@ -7,6 +7,7 @@
         <button class="tab-btn-css tab-btn" id="mods-tab"></button>
         <button class="tab-btn-css tab-btn" id="skin-tab"></button>
         <button class="tab-btn-css tab-btn" id="lang-tab"></button>
+        <button class="tab-btn-css tab-btn" id="logs-tab"></button>
         <button class="tab-btn-css save-tabs-btn" id="save-tab"></button>
     </div>
 
@@ -140,6 +141,25 @@
                 <div class="information" id="lang-info"></div>
                 <div class="lang-select-wrap">
                     <select id="language-select" class="lang-select" aria-label="Language"></select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tabs-settings-content">
+        <div class="settings-content-scroll">
+            <div class="center-page logs-pane-wrap">
+                <div class="title-settings" id="logs-title"></div>
+                <div class="information logs-info-text" id="logs-info"></div>
+                <pre class="logs-viewer-box" id="logs-viewer" tabindex="0"></pre>
+                <div class="logs-actions-row">
+                    <button type="button" class="logs-action-btn logs-refresh-btn" id="logs-refresh-btn"></button>
+                    <button type="button" class="logs-action-btn logs-send-btn" id="logs-send-btn"></button>
+                </div>
+                <div class="logs-report-id-box" id="logs-report-id" style="display: none;">
+                    <span class="logs-report-label" id="logs-report-label"></span>
+                    <code class="logs-report-code" id="logs-report-code"></code>
+                    <button type="button" class="logs-copy-btn" id="logs-copy-btn"></button>
                 </div>
             </div>
         </div>

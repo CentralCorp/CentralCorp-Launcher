@@ -218,6 +218,9 @@ const DEFAULT_SYSTEM_ICONS = {
     settings_mods_tab: 'layers',
     settings_skin_tab: 'tshirt',
     settings_lang_tab: 'globe',
+    settings_logs_tab: 'file-text',
+    settings_logs_refresh_btn: 'refresh',
+    settings_logs_send_btn: 'send',
     settings_save_tab: 'save',
     settings_add_account_btn: 'user',
     settings_launch_close: 'minus',
@@ -272,6 +275,7 @@ const SETTINGS_SELECTOR_MAP = {
     settings_mods_tab: '#mods-tab',
     settings_skin_tab: '#skin-tab',
     settings_lang_tab: '#lang-tab',
+    settings_logs_tab: '#logs-tab',
     settings_save_tab: '#save-tab',
     settings_add_account_btn: '#add-account-btn',
     settings_accounts_panel: { selector: '.panel.settings .tabs-settings-content', index: 0 },
@@ -298,6 +302,12 @@ const SETTINGS_SELECTOR_MAP = {
     settings_lang_title: '#lang-title',
     settings_lang_selector: '#lang-selector-card',
     settings_lang_panel: { selector: '.panel.settings .tabs-settings-content', index: 5 },
+    settings_logs_title: '#logs-title',
+    settings_logs_viewer: '#logs-viewer',
+    settings_logs_refresh_btn: '#logs-refresh-btn',
+    settings_logs_send_btn: '#logs-send-btn',
+    settings_logs_report_id: '#logs-report-id',
+    settings_logs_panel: { selector: '.panel.settings .tabs-settings-content', index: 6 },
 };
 
 const NON_HIDEABLE_IDS = new Set([
@@ -1803,7 +1813,8 @@ function applySystemButtonCustomization(target, item) {
         item.id === 'settings_launch_title' ||
         item.id === 'settings_mods_title' ||
         item.id === 'settings_skin_title' ||
-        item.id === 'settings_lang_title'
+        item.id === 'settings_lang_title' ||
+        item.id === 'settings_logs_title'
     ) {
         if (locText) {
             target.textContent = locText;
@@ -1815,6 +1826,9 @@ function applySystemButtonCustomization(target, item) {
         item.id === 'settings_mods_tab' ||
         item.id === 'settings_skin_tab' ||
         item.id === 'settings_lang_tab' ||
+        item.id === 'settings_logs_tab' ||
+        item.id === 'settings_logs_refresh_btn' ||
+        item.id === 'settings_logs_send_btn' ||
         item.id === 'settings_save_tab' ||
         item.id === 'settings_add_account_btn'
     ) {

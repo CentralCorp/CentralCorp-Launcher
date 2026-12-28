@@ -122,5 +122,16 @@
     "login_btn": "Anmelden",
     "language": "Sprache",
     "language_desc": "Wähle die Sprache des Launchers (standardmäßig automatisch nach PC).",
-    "ram_unit": "GB"
+    "ram_unit": "GB",
+    "logs": "Logs",
+    "logs_title": "Launcher- & Minecraft-Logs",
+    "logs_info": "Sensible Daten (UUID, Tokens, Benutzername, E-Mail, lokale Pfade, IPs) werden automatisch ausgeblendet.",
+    "logs_refresh": "Aktualisieren",
+    "logs_send": "Logs senden",
+    "logs_sending": "Senden...",
+    "logs_sent": "Logs gesendet! Teile diese ID mit dem Support:",
+    "logs_copy_id": "ID kopieren",
+    "logs_copied": "Kopiert!",
+    "logs_empty": "Noch keine Logs aufgezeichnet.",
+    "logs_error": "Logs konnten nicht gesendet werden. Bitte später erneut versuchen."
 }
