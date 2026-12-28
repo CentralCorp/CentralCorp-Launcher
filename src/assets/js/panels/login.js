@@ -63,12 +63,14 @@ class Login {
         document.getElementById('microsoft-auth-desc').textContent = t('microsoft_auth_subtitle');
     }
 
-    refreshMaintenanceBanner() {
+    refreshMaintenanceBanner(force = false) {
         const elements = this.getElements();
         if (!elements.infoLogin) return;
-        if (this.config?.maintenance && !elements.infoLogin.textContent.trim()) {
-            const msg = stripHtmlToText(this.config.maintenance_message) || t('maintenance_active');
-            elements.infoLogin.textContent = msg;
+        const canReplace = force && elements.infoLogin.dataset.ccIsDefaultMaint === '1';
+        if (this.config?.maintenance && (!elements.infoLogin.textContent.trim() || canReplace)) {
+            const customMsg = stripHtmlToText(this.config.maintenance_message);
+            elements.infoLogin.textContent = customMsg || t('maintenance_active');
+            elements.infoLogin.dataset.ccIsDefaultMaint = customMsg ? '0' : '1';
         }
     }
 

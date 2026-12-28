@@ -458,7 +458,8 @@ function resolveActiveUiLang(layout) {
     }
     const def = String(layout?.default_language || 'auto').trim().toLowerCase();
     if (def && def !== 'auto') return def;
-    return String(navigator.language || 'en').split('-')[0].toLowerCase() || 'en';
+    const navLang = (Array.isArray(navigator.languages) && navigator.languages[0]) || navigator.language || 'en';
+    return String(navLang).split('-')[0].toLowerCase() || 'en';
 }
 
 function pickI18nLocal(baseValue, i18nMap) {
@@ -1488,7 +1489,8 @@ function buildCustomElementNode(item, theme, handlers) {
             entry.setAttribute('role', 'menuitem');
             appendIconNode(entry, mi.icon, mi.icon_url, 15);
             const span = document.createElement('span');
-            span.textContent = pickI18nLocal(mi.label, mi.label_i18n) || 'Lien';
+            const linkFallbacks = { fr: 'Lien', en: 'Link', es: 'Enlace', de: 'Link', ru: 'Ссылка' };
+            span.textContent = pickI18nLocal(mi.label, mi.label_i18n) || linkFallbacks[currentUiLang.split('-')[0]] || 'Link';
             entry.appendChild(span);
             entry.addEventListener('click', (ev) => {
                 ev.stopPropagation();
@@ -1647,8 +1649,10 @@ function applySystemButtonCustomization(target, item) {
 
     if (item.id === 'settings_launch_close' || item.id === 'settings_launch_close_all' || item.id === 'settings_launch_open') {
         const tipEl = target.querySelector('.launch-tooltip');
-        const fallback = (tipEl && tipEl.textContent.trim()) || item.label || '';
-        if (tipEl && locTip) tipEl.textContent = locTip;
+        const fallback = getDefaultTranslatedLabel(tipEl, item.label || '');
+        if (tipEl) {
+            tipEl.textContent = locTip || fallback;
+        }
         if (!hasCustomIcon && !hasCustomMode && !hasCustomText) return;
         const btn = target.querySelector('.launch-icon-btn');
         if (!btn) return;

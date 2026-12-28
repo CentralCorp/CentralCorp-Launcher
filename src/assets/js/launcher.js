@@ -81,20 +81,38 @@ class Launcher {
         await this.createPanels(Login, Home, Settings);
         applyUiLayout(this.config, { openExternalUrl });
         window.addEventListener('language-changed', async () => {
+            const activeCustomPanel = document.querySelector('.cc-static-page-panel.active');
+            const activeCustomPageId = activeCustomPanel?.dataset?.ccPageId || '';
             document.querySelectorAll('[data-cc-default-text]').forEach((n) => {
                 delete n.dataset.ccDefaultText;
+            });
+            document.querySelectorAll('.cc-has-custom-content').forEach((n) => {
+                n.classList.remove('cc-has-custom-content');
             });
             this.panelInstances?.settings?.refreshLocalizedTexts?.();
             this.panelInstances?.home?.setStaticTexts?.();
             this.panelInstances?.home?.renderInstanceSelector?.();
+            this.panelInstances?.home?.renderNews?.();
+            this.panelInstances?.home?.renderStatusServer?.();
             this.panelInstances?.login?.setStaticTexts?.();
             this.panelInstances?.login?.configureAuthMode?.();
-            const azUrl = await configUtil.getAzAuthUrl(this.config).catch(() => this.config?.azauth || '');
+            this.panelInstances?.login?.refreshMaintenanceBanner?.(true);
+            const azUrl = await config.getAzAuthUrl(this.config).catch(() => this.config?.azauth || '');
             this.panelInstances?.login?.setupExternalLinks?.(azUrl || this.config?.azauth || '');
             applyUiLayout(this.config, { openExternalUrl });
+            if (activeCustomPageId) {
+                const rebuilt = document.querySelector(`.cc-static-page-panel[data-cc-page-id="${CSS.escape(activeCustomPageId)}"]`);
+                if (rebuilt) {
+                    document.querySelectorAll('.panel.home, .cc-static-page-panel').forEach((p) => p.classList.remove('active'));
+                    rebuilt.classList.add('active');
+                }
+            }
             this.panelInstances?.settings?.updateModsTabVisibility?.();
-            const account = await this.getCurrentAccount().catch(() => null);
+            this.panelInstances?.settings?.refreshAccountBadges?.();
+            this.panelInstances?.settings?.refreshOptionalModsLocalized?.();
+            const account = await this.getSelectedAccount().catch(() => null);
             updatePlayerWidgets(account, this.config);
+            updatePlayButtonState(account, this.activeInstance, this.config);
             this.panelInstances?.home?.initAdvert?.();
             this.panelInstances?.settings?.initPreviewSkin?.(account);
             this._currentBgUrl = null;

@@ -131,13 +131,24 @@ class Home {
     }
 
     setStaticTexts() {
-        document.getElementById('play-btn').title = t('play');
-        document.getElementById('text-download').textContent = t('verification');
-        document.getElementById('server-name').textContent = t('offline');
-        document.getElementById('server-desc').innerHTML = `<span class="red">${escapeHtml(t('closed'))}</span>`;
-        document.getElementById('video-title').textContent = t('community_video');
-        document.getElementById('play-video-btn').textContent = '\u25B6';
-        document.getElementById('view-video-btn').textContent = t('view_video');
+        const playBtn = document.getElementById('play-btn');
+        if (playBtn) playBtn.title = t('play');
+        const textDl = document.getElementById('text-download');
+        if (textDl && !this.isLaunching) textDl.textContent = t('verification');
+        if (this._lastStatus) {
+            this.renderStatusServer();
+        } else {
+            const sName = document.getElementById('server-name');
+            const sDesc = document.getElementById('server-desc');
+            if (sName) sName.textContent = t('offline');
+            if (sDesc) sDesc.innerHTML = `<span class="red">${escapeHtml(t('closed'))}</span>`;
+        }
+        const vidTitle = document.getElementById('video-title');
+        if (vidTitle) vidTitle.textContent = t('community_video');
+        const playVid = document.getElementById('play-video-btn');
+        if (playVid) playVid.textContent = '\u25B6';
+        const viewVid = document.getElementById('view-video-btn');
+        if (viewVid) viewVid.textContent = t('view_video');
         const popoverHeader = document.getElementById('instance-popover-header');
         if (popoverHeader) popoverHeader.textContent = t('select_instance');
     }
@@ -383,6 +394,14 @@ class Home {
             console.warn('News load failed:', err);
             this.news = null;
         }
+        this._newsLoaded = true;
+        this.renderNews();
+    }
+
+    renderNews() {
+        if (!this._newsLoaded) return;
+        const newsContainer = document.querySelector('.news-list');
+        if (!newsContainer) return;
 
         newsContainer.innerHTML = '';
         const fragment = document.createDocumentFragment();
@@ -845,22 +864,21 @@ class Home {
 
         // Empty IP = Solo / Singleplayer instance (do not display red "Server Closed")
         if (!ip) {
-            nameServer.textContent =
-                statusCfg.nameServer || this.activeInstance?.name || 'Minecraft';
-            serverMs.innerHTML = `<span>${escapeHtml(t('solo_mode'))}</span>`;
-            playersConnected.textContent = '';
-            online.classList.remove('off');
-            online.classList.add('solo');
+            this._lastStatus = {
+                mode: 'solo',
+                name: statusCfg.nameServer || this.activeInstance?.name || 'Minecraft',
+            };
+            this.renderStatusServer();
             return;
         }
 
         const setOffline = () => {
             if (seq !== this._statusSeq) return;
-            nameServer.textContent = statusCfg.nameServer || this.activeInstance?.name || t('server_unavailable');
-            serverMs.innerHTML = `<span class="red">${escapeHtml(t('server_closed'))}</span>`;
-            playersConnected.textContent = '0';
-            online.classList.remove('solo');
-            online.classList.add('off');
+            this._lastStatus = {
+                mode: 'offline',
+                name: statusCfg.nameServer || this.activeInstance?.name || '',
+            };
+            this.renderStatusServer();
         };
 
         try {
@@ -868,25 +886,55 @@ class Home {
             if (seq !== this._statusSeq) return;
 
             if (data && data.online) {
-                nameServer.textContent = displayName;
-                const latencySuffix =
-                    typeof data.latency_ms === 'number' && data.latency_ms > 0
-                        ? ` • ${Math.round(data.latency_ms)} ${t('server_ping')}`
-                        : '';
-                serverMs.innerHTML = `<span class="green">${escapeHtml(`${t('server_online')}${latencySuffix}`)}</span>`;
-                online.classList.remove('off', 'solo');
-
-                const onlinePlayers = data.players_online ?? data.players?.online ?? 0;
-                const maxPlayers = data.players_max ?? data.players?.max ?? null;
-                playersConnected.textContent = maxPlayers
-                    ? `${onlinePlayers}/${maxPlayers}`
-                    : `${onlinePlayers}`;
+                this._lastStatus = {
+                    mode: 'online',
+                    name: displayName,
+                    latency_ms: data.latency_ms,
+                    onlinePlayers: data.players_online ?? data.players?.online ?? 0,
+                    maxPlayers: data.players_max ?? data.players?.max ?? null,
+                };
+                this.renderStatusServer();
             } else {
                 setOffline();
             }
         } catch (err) {
             console.warn('Server ping failed:', err);
             setOffline();
+        }
+    }
+
+    renderStatusServer() {
+        const st = this._lastStatus;
+        if (!st) return;
+        const nameServer = document.querySelector('.server-text .name');
+        const serverMs = document.querySelector('.server-text .desc');
+        const playersConnected = document.querySelector('.etat-text .text');
+        const online = document.querySelector('.etat-text .online');
+        if (!nameServer || !serverMs || !playersConnected || !online) return;
+
+        if (st.mode === 'solo') {
+            nameServer.textContent = st.name || 'Minecraft';
+            serverMs.innerHTML = `<span>${escapeHtml(t('solo_mode'))}</span>`;
+            playersConnected.textContent = '';
+            online.classList.remove('off');
+            online.classList.add('solo');
+        } else if (st.mode === 'online') {
+            nameServer.textContent = st.name || t('server_unavailable');
+            const latencySuffix =
+                typeof st.latency_ms === 'number' && st.latency_ms > 0
+                    ? ` • ${Math.round(st.latency_ms)} ${t('server_ping')}`
+                    : '';
+            serverMs.innerHTML = `<span class="green">${escapeHtml(`${t('server_online')}${latencySuffix}`)}</span>`;
+            online.classList.remove('off', 'solo');
+            playersConnected.textContent = st.maxPlayers
+                ? `${st.onlinePlayers}/${st.maxPlayers}`
+                : `${st.onlinePlayers}`;
+        } else {
+            nameServer.textContent = st.name || t('server_unavailable');
+            serverMs.innerHTML = `<span class="red">${escapeHtml(t('server_closed'))}</span>`;
+            playersConnected.textContent = '0';
+            online.classList.remove('solo');
+            online.classList.add('off');
         }
     }
 

@@ -932,9 +932,19 @@ class Settings {
 
         document.querySelector('.save-tabs-btn').addEventListener('click', async () => {
             if (this.skinViewer3D) this.skinViewer3D.stop();
-            document.querySelector('.default-tab-btn')?.click();
             showLoadingOverlay();
             try {
+                const langSelect = document.getElementById('language-select');
+                if (langSelect && langSelect.value) {
+                    const curSaved = String(getSavedLanguagePreference() || 'auto').trim().toLowerCase();
+                    if (langSelect.value.toLowerCase() !== curSaved || this._langChangePromise) {
+                        if (this._langChangePromise) await this._langChangePromise;
+                        if (langSelect.value.toLowerCase() !== String(getSavedLanguagePreference() || 'auto').trim().toLowerCase()) {
+                            await setLauncherLanguage(langSelect.value, this.config);
+                        }
+                    }
+                }
+                document.querySelector('.default-tab-btn')?.click();
                 changePanel('home');
             } finally {
                 hideLoadingOverlay();
@@ -943,6 +953,21 @@ class Settings {
 
         this.refreshLocalizedTexts();
         this.initLanguageSelector();
+    }
+
+    refreshAccountBadges() {
+        document.querySelectorAll('#accounts-list .account').forEach((card) => {
+            const badge = card.querySelector('.account-provider-badge');
+            if (!badge) return;
+            const isMs = badge.classList.contains('microsoft') || badge.classList.contains('badge-ms') || card.dataset.accountType === 'microsoft';
+            badge.textContent = isMs ? t('account_type_microsoft') : t('account_type_azuriom');
+        });
+    }
+
+    refreshOptionalModsLocalized() {
+        if (this.activeInstance && isInstanceModded(this.activeInstance, this.config)) {
+            this.initOptionalMods(this.activeInstance).catch(() => {});
+        }
     }
 
     refreshLocalizedTexts() {
@@ -964,8 +989,12 @@ class Settings {
         if (addAccBtn && !addAccBtn.classList.contains('cc-has-custom-content')) {
             addAccBtn.innerHTML = `<i class="fas fa-plus"></i> <span>${escapeHtml(t('add_account'))}</span>`;
         }
+        const multiCount = Array.isArray(this.config?.instances) ? this.config.instances.length : 1;
+        const instName = this.activeInstance?.name || '';
         const ramTitle = document.getElementById('ram-title');
-        if (ramTitle) ramTitle.textContent = t('ram_settings');
+        if (ramTitle) {
+            ramTitle.textContent = multiCount > 1 && instName ? `${t('ram_settings')} — ${instName}` : t('ram_settings');
+        }
         const ramInfo = document.getElementById('ram-info');
         if (ramInfo) appendSafeRichText(ramInfo, t('ram_detailed_info'));
         const unit = t('ram_unit') !== 'ram_unit' ? t('ram_unit') : 'GB';
@@ -979,8 +1008,8 @@ class Settings {
         }
         const minSpan = document.querySelector('.slider-touch-left span');
         const maxSpan = document.querySelector('.slider-touch-right span');
-        if (minSpan && this._ramMin !== undefined) minSpan.setAttribute('value', `${this._ramMin} ${unit}`);
-        if (maxSpan && this._ramMax !== undefined) maxSpan.setAttribute('value', `${this._ramMax} ${unit}`);
+        if (minSpan) minSpan.setAttribute('value', `${this._ramMin !== undefined ? this._ramMin : 0} ${unit}`);
+        if (maxSpan) maxSpan.setAttribute('value', `${this._ramMax !== undefined ? this._ramMax : 0} ${unit}`);
 
         const launchTitle = document.getElementById('launch-title');
         if (launchTitle) launchTitle.textContent = t('launcher_loading');
@@ -991,7 +1020,9 @@ class Settings {
         const openLauncherText = document.getElementById('open-launcher-text');
         if (openLauncherText) openLauncherText.textContent = t('open_launcher');
         const modsTitle = document.getElementById('mods-title');
-        if (modsTitle) modsTitle.textContent = t('optional_mods');
+        if (modsTitle) {
+            modsTitle.textContent = multiCount > 1 && instName ? `${t('optional_mods')} — ${instName}` : t('optional_mods');
+        }
         const modsInfo = document.getElementById('mods-info');
         if (modsInfo) appendSafeRichText(modsInfo, t('mods_detailed_info'));
         const skinTitle = document.getElementById('skin-title');
@@ -1003,6 +1034,8 @@ class Settings {
         if (langTitle) langTitle.textContent = t('language');
         const langInfo = document.getElementById('lang-info');
         if (langInfo) langInfo.textContent = t('language_desc');
+        const langSelect = document.getElementById('language-select');
+        if (langSelect) langSelect.setAttribute('aria-label', t('language'));
 
         const autoOpt = document.querySelector('#language-select option[value="auto"]');
         if (autoOpt) {
@@ -1080,7 +1113,13 @@ class Settings {
         }
 
         select.addEventListener('change', async () => {
-            await setLauncherLanguage(select.value, this.config);
+            const p = setLauncherLanguage(select.value, this.config);
+            this._langChangePromise = p;
+            try {
+                await p;
+            } finally {
+                if (this._langChangePromise === p) this._langChangePromise = null;
+            }
         });
     }
 
