@@ -14,11 +14,33 @@ pub const MAX_STRING_OVERRIDES: usize = 120;
 const ALLOWED_FONTS: &[&str] = &[
     "Poppins",
     "Inter",
+    "Roboto",
     "Roboto Mono",
     "Outfit",
     "Space Grotesk",
     "Plus Jakarta Sans",
     "Montserrat",
+    "Open Sans",
+    "Lato",
+    "Nunito",
+    "Raleway",
+    "Sora",
+    "Syne",
+    "DM Sans",
+    "Urbanist",
+    "Manrope",
+    "Lexend",
+    "Rubik",
+    "Work Sans",
+    "Ubuntu",
+    "Fira Code",
+    "JetBrains Mono",
+    "Orbitron",
+    "Oxanium",
+    "Rajdhani",
+    "Playfair Display",
+    "Merriweather",
+    "Bebas Neue",
     "System UI",
 ];
 
@@ -73,6 +95,80 @@ const ALLOWED_ICONS: &[&str] = &[
     "minus",
     "x-circle",
     "restore",
+    "upload",
+    "cloud-upload",
+    "trash",
+    "edit",
+    "plus",
+    "plus-circle",
+    "check",
+    "check-circle",
+    "x",
+    "alert-triangle",
+    "alert-circle",
+    "ban",
+    "eye",
+    "eye-off",
+    "key",
+    "unlock",
+    "log-out",
+    "search",
+    "sliders",
+    "palette",
+    "brush",
+    "wand",
+    "zap",
+    "flame",
+    "snowflake",
+    "sun",
+    "moon",
+    "music",
+    "headphones",
+    "mic",
+    "volume",
+    "camera",
+    "monitor",
+    "smartphone",
+    "laptop",
+    "cpu",
+    "hard-drive",
+    "database",
+    "wifi",
+    "server",
+    "package",
+    "box",
+    "archive",
+    "bookmark",
+    "flag",
+    "tag",
+    "award",
+    "gem",
+    "coins",
+    "rocket",
+    "gamepad",
+    "dice",
+    "target",
+    "smile",
+    "message-circle",
+    "share",
+    "copy",
+    "clock",
+    "hourglass",
+    "power",
+    "pause",
+    "chevron-up",
+    "chevron-left",
+    "chevron-right",
+    "arrow-left",
+    "arrow-right",
+    "arrow-up",
+    "arrow-down",
+    "list",
+    "grid",
+    "layout",
+    "youtube",
+    "twitch",
+    "github",
 ];
 
 const ALLOWED_ICON_MODES: &[&str] = &["default", "icon", "text", "both"];
@@ -103,6 +199,7 @@ const PROTECTED_LOGIN_IDS: &[(&str, bool)] = &[
     ("login_password_field", false),
     ("login_button", false),
     ("login_auth_divider", true),
+    ("login_microsoft_desc", true),
     ("login_microsoft_section", false),
     ("login_forgot_link", false),
     ("login_register_link", false),
@@ -260,6 +357,7 @@ fn sanitize_theme(input: Option<&Map<String, Value>>) -> Value {
         "text_primary": sanitize_color(input.and_then(|m| m.get("text_primary")), "#f0f0f2"),
         "text_secondary": sanitize_color(input.and_then(|m| m.get("text_secondary")), "#a0a6b5"),
         "font_family": font,
+        "custom_font": sanitize_font_name(input.and_then(|m| m.get("custom_font"))),
         "border_radius": clamp_i64(input.and_then(|m| m.get("border_radius")), 0, 48, 12),
         "glass_blur": clamp_i64(input.and_then(|m| m.get("glass_blur")), 0, 32, 14),
         "sidebar_bg": sanitize_color(input.and_then(|m| m.get("sidebar_bg")), "rgba(14, 16, 22, 0.82)"),
@@ -472,6 +570,21 @@ fn sanitize_style(input: Option<&Map<String, Value>>) -> Value {
         .and_then(|v| v.as_i64())
         .map(|v| v.clamp(0, 32));
 
+    let hover_shadow = input
+        .and_then(|m| m.get("hover_shadow"))
+        .and_then(|v| v.as_str())
+        .filter(|s| ALLOWED_SHADOWS.contains(s))
+        .unwrap_or("");
+    let active_shadow = input
+        .and_then(|m| m.get("active_shadow"))
+        .and_then(|v| v.as_str())
+        .filter(|s| ALLOWED_SHADOWS.contains(s))
+        .unwrap_or("");
+    let icon_size = input
+        .and_then(|m| m.get("icon_size"))
+        .and_then(|v| v.as_i64())
+        .map(|v| v.clamp(10, 64));
+
     json!({
         "bg": sanitize_color(input.and_then(|m| m.get("bg")), ""),
         "color": sanitize_color(input.and_then(|m| m.get("color")), ""),
@@ -485,6 +598,75 @@ fn sanitize_style(input: Option<&Map<String, Value>>) -> Value {
         "padding": padding,
         "blur": blur,
         "shadow": shadow,
+        "hover_bg": sanitize_color(input.and_then(|m| m.get("hover_bg")), ""),
+        "hover_color": sanitize_color(input.and_then(|m| m.get("hover_color")), ""),
+        "hover_border_color": sanitize_color(input.and_then(|m| m.get("hover_border_color")), ""),
+        "hover_shadow": hover_shadow,
+        "active_bg": sanitize_color(input.and_then(|m| m.get("active_bg")), ""),
+        "active_color": sanitize_color(input.and_then(|m| m.get("active_color")), ""),
+        "active_border_color": sanitize_color(input.and_then(|m| m.get("active_border_color")), ""),
+        "active_shadow": active_shadow,
+        "placeholder_color": sanitize_color(input.and_then(|m| m.get("placeholder_color")), ""),
+        "icon_color": sanitize_color(input.and_then(|m| m.get("icon_color")), ""),
+        "icon_size": icon_size,
+        "custom_font": sanitize_font_name(input.and_then(|m| m.get("custom_font"))),
+    })
+}
+
+fn sanitize_font_name(value: Option<&Value>) -> String {
+    let raw = match value.and_then(|v| v.as_str()) {
+        Some(s) => s,
+        None => return String::new(),
+    };
+    let clean: String = raw
+        .split_whitespace()
+        .collect::<Vec<&str>>()
+        .join(" ");
+    if clean.len() < 2 || clean.len() > 48 {
+        return String::new();
+    }
+    if clean.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ') {
+        clean
+    } else {
+        String::new()
+    }
+}
+
+fn sanitize_account_card(input: &Map<String, Value>) -> Value {
+    let del_icon = input
+        .get("delete_icon")
+        .and_then(|v| v.as_str())
+        .filter(|i| *i == "" || ALLOWED_ICONS.contains(i))
+        .unwrap_or("");
+    let card_radius = input
+        .get("card_radius")
+        .and_then(|v| v.as_i64())
+        .map(|v| v.clamp(0, 48));
+
+    json!({
+        "show_avatar": input.get("show_avatar").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_name": input.get("show_name").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_uuid": input.get("show_uuid").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_badge": input.get("show_badge").and_then(|v| v.as_bool()).unwrap_or(true),
+        "show_delete": input.get("show_delete").and_then(|v| v.as_bool()).unwrap_or(true),
+        "avatar_size": clamp_i64(input.get("avatar_size"), 24, 72, 50),
+        "avatar_radius": clamp_i64(input.get("avatar_radius"), 0, 36, 10),
+        "card_bg": sanitize_color(input.get("card_bg"), ""),
+        "card_border": sanitize_color(input.get("card_border"), ""),
+        "card_radius": card_radius,
+        "card_height": clamp_i64(input.get("card_height"), 52, 120, 80),
+        "gap": clamp_i64(input.get("gap"), 4, 32, 12),
+        "name_color": sanitize_color(input.get("name_color"), ""),
+        "uuid_color": sanitize_color(input.get("uuid_color"), ""),
+        "delete_bg": sanitize_color(input.get("delete_bg"), ""),
+        "delete_border": sanitize_color(input.get("delete_border"), ""),
+        "delete_color": sanitize_color(input.get("delete_color"), ""),
+        "delete_icon": del_icon,
+        "delete_icon_url": sanitize_url(input.get("delete_icon_url")),
+        "badge_az_bg": sanitize_color(input.get("badge_az_bg"), ""),
+        "badge_az_color": sanitize_color(input.get("badge_az_color"), ""),
+        "badge_ms_bg": sanitize_color(input.get("badge_ms_bg"), ""),
+        "badge_ms_color": sanitize_color(input.get("badge_ms_color"), ""),
     })
 }
 
@@ -567,6 +749,10 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
         .and_then(|m| m.get("popover"))
         .and_then(|v| v.as_object())
         .map(sanitize_popover);
+    let account_card = input
+        .and_then(|m| m.get("account_card"))
+        .and_then(|v| v.as_object())
+        .map(sanitize_account_card);
 
     json!({
         "subtitle": sanitize_plain_text(input.and_then(|m| m.get("subtitle")).and_then(|v| v.as_str()).unwrap_or(""), 300),
@@ -591,6 +777,7 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
         "menu_dir": menu_dir,
         "menu_items": menu_items,
         "popover": popover,
+        "account_card": account_card,
     })
 }
 

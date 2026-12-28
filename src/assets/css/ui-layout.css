@@ -479,6 +479,98 @@
     display: flex;
     align-items: center;
 }
+#microsoft-auth-desc.cc-layout-free-el {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    overflow: hidden;
+}
+.cc-lang-ico-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 6px;
+}
+
+/* ---------- Per-element hover & selected/active overrides (fallback to --accent-color when unset) ---------- */
+[data-cc-hbg="1"]:hover,
+.cc-custom-el-btn[data-cc-hbg="1"]:hover,
+.skin-dropzone[data-cc-hbg="1"]:hover,
+.account[data-cc-hbg="1"]:hover,
+.cape-card[data-cc-hbg="1"]:hover,
+.lang-select[data-cc-hbg="1"]:hover {
+    background: var(--cc-hover-bg) !important;
+}
+[data-cc-hc="1"]:hover,
+.cc-custom-el-btn[data-cc-hc="1"]:hover,
+.lang-select[data-cc-hc="1"]:hover {
+    color: var(--cc-hover-color) !important;
+}
+[data-cc-hbd="1"]:hover,
+.cc-custom-el-btn[data-cc-hbd="1"]:hover,
+.skin-dropzone[data-cc-hbd="1"]:hover,
+.account[data-cc-hbd="1"]:hover,
+.cape-card[data-cc-hbd="1"]:hover,
+.lang-select[data-cc-hbd="1"]:hover {
+    border-color: var(--cc-hover-border-color) !important;
+}
+#play-btn[data-cc-hbd="1"]:hover::after {
+    border-color: var(--cc-hover-border-color) !important;
+}
+[data-cc-hsh="1"]:hover,
+.cc-custom-el-btn[data-cc-hsh="1"]:hover,
+.skin-dropzone[data-cc-hsh="1"]:hover,
+.account[data-cc-hsh="1"]:hover,
+.lang-select[data-cc-hsh="1"]:hover {
+    box-shadow: var(--cc-hover-shadow) !important;
+}
+
+[data-cc-abg="1"].active-tab-btn,
+[data-cc-abg="1"].active,
+[data-cc-abg="1"].cc-page-link-active,
+[data-cc-abg="1"]:focus-visible,
+.checkbox-settings:checked + .launch-icon-btn[data-cc-abg="1"],
+.skin-dropzone[data-cc-abg="1"].drag-over,
+.account.active-account[data-cc-abg="1"],
+.cape-card.active[data-cc-abg="1"],
+.lang-select[data-cc-abg="1"]:focus {
+    background: var(--cc-active-bg) !important;
+}
+[data-cc-ac="1"].active-tab-btn,
+[data-cc-ac="1"].active,
+[data-cc-ac="1"].cc-page-link-active,
+[data-cc-ac="1"]:focus-visible,
+.checkbox-settings:checked + .launch-icon-btn[data-cc-ac="1"],
+.lang-select[data-cc-ac="1"]:focus {
+    color: var(--cc-active-color) !important;
+}
+[data-cc-abd="1"].active-tab-btn,
+[data-cc-abd="1"].active,
+[data-cc-abd="1"].cc-page-link-active,
+[data-cc-abd="1"]:focus-visible,
+.checkbox-settings:checked + .launch-icon-btn[data-cc-abd="1"],
+.checkbox-settings:checked + .launch-icon-btn[data-cc-abd="1"]::after,
+.skin-dropzone[data-cc-abd="1"].drag-over,
+.account.active-account[data-cc-abd="1"],
+.cape-card.active[data-cc-abd="1"],
+.lang-select[data-cc-abd="1"]:focus {
+    border-color: var(--cc-active-border-color) !important;
+}
+[data-cc-ash="1"].active-tab-btn,
+[data-cc-ash="1"].active,
+[data-cc-ash="1"].cc-page-link-active,
+[data-cc-ash="1"]:focus-visible,
+.checkbox-settings:checked + .launch-icon-btn[data-cc-ash="1"],
+.skin-dropzone[data-cc-ash="1"].drag-over,
+.account.active-account[data-cc-ash="1"],
+.cape-card.active[data-cc-ash="1"],
+.lang-select[data-cc-ash="1"]:focus {
+    box-shadow: var(--cc-active-shadow) !important;
+}
+.login-input[data-cc-placeholder="1"]::placeholder {
+    color: var(--cc-placeholder-color) !important;
+}
 
 /* Preserve flex/grid slot geometry when user hides a control in UI Studio */
 .cc-user-hidden {

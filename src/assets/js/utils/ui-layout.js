@@ -8,13 +8,74 @@
 const FONT_STACKS = {
     Poppins: "'Poppins', system-ui, sans-serif",
     Inter: "'Inter', system-ui, sans-serif",
+    Roboto: "'Roboto', system-ui, sans-serif",
     'Roboto Mono': "'Roboto Mono', monospace",
     Outfit: "'Outfit', system-ui, sans-serif",
     'Space Grotesk': "'Space Grotesk', system-ui, sans-serif",
     'Plus Jakarta Sans': "'Plus Jakarta Sans', system-ui, sans-serif",
     Montserrat: "'Montserrat', system-ui, sans-serif",
+    'Open Sans': "'Open Sans', system-ui, sans-serif",
+    Lato: "'Lato', system-ui, sans-serif",
+    Nunito: "'Nunito', system-ui, sans-serif",
+    Raleway: "'Raleway', system-ui, sans-serif",
+    Sora: "'Sora', system-ui, sans-serif",
+    Syne: "'Syne', system-ui, sans-serif",
+    'DM Sans': "'DM Sans', system-ui, sans-serif",
+    Urbanist: "'Urbanist', system-ui, sans-serif",
+    Manrope: "'Manrope', system-ui, sans-serif",
+    Lexend: "'Lexend', system-ui, sans-serif",
+    Rubik: "'Rubik', system-ui, sans-serif",
+    'Work Sans': "'Work Sans', system-ui, sans-serif",
+    Ubuntu: "'Ubuntu', system-ui, sans-serif",
+    'Fira Code': "'Fira Code', monospace",
+    'JetBrains Mono': "'JetBrains Mono', monospace",
+    Orbitron: "'Orbitron', system-ui, sans-serif",
+    Oxanium: "'Oxanium', system-ui, sans-serif",
+    Rajdhani: "'Rajdhani', system-ui, sans-serif",
+    'Playfair Display': "'Playfair Display', Georgia, serif",
+    Merriweather: "'Merriweather', Georgia, serif",
+    'Bebas Neue': "'Bebas Neue', system-ui, sans-serif",
     'System UI': 'system-ui, -apple-system, sans-serif',
 };
+
+const CUSTOM_FONT_RE = /^[A-Za-z0-9 ]{2,48}$/;
+
+function sanitizeFontName(raw) {
+    if (typeof raw !== 'string') return '';
+    const clean = raw.trim().replace(/\s+/g, ' ');
+    return CUSTOM_FONT_RE.test(clean) ? clean : '';
+}
+
+function loadGoogleFont(fontName) {
+    const clean = sanitizeFontName(fontName);
+    if (!clean || clean === 'System UI') return '';
+    // Poppins is already bundled locally in the launcher & preview
+    if (clean === 'Poppins') return FONT_STACKS.Poppins;
+    if (typeof document !== 'undefined' && document.head) {
+        const key = clean.toLowerCase();
+        if (!document.head.querySelector(`link[data-cc-gfont="${CSS.escape(key)}"]`)) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.dataset.ccGfont = key;
+            const familyParam = encodeURIComponent(clean).replace(/%20/g, '+');
+            link.href = `https://fonts.googleapis.com/css2?family=${familyParam}:wght@400;500;600;700;800&display=swap`;
+            document.head.appendChild(link);
+        }
+    }
+    return FONT_STACKS[clean] || `'${clean}', system-ui, sans-serif`;
+}
+
+function resolveFontStack(styleOrTheme) {
+    const custom = sanitizeFontName(styleOrTheme?.custom_font || '');
+    if (custom) {
+        return loadGoogleFont(custom);
+    }
+    const fam = styleOrTheme?.font_family || '';
+    if (fam && FONT_STACKS[fam]) {
+        return loadGoogleFont(fam) || FONT_STACKS[fam];
+    }
+    return '';
+}
 
 const SVG_ICONS = {
     play: { fill: true, els: [['polygon', { points: '6 4 20 12 6 20 6 4' }]] },
@@ -64,6 +125,80 @@ const SVG_ICONS = {
     minus: { els: [['rect', { x: 4, y: 15, width: 16, height: 3, rx: 1.5, fill: 'currentColor', stroke: 'none' }]] },
     'x-circle': { els: [['circle', { cx: 12, cy: 12, r: 9.5 }], ['line', { x1: 15, y1: 9, x2: 9, y2: 15 }], ['line', { x1: 9, y1: 9, x2: 15, y2: 15 }]] },
     restore: { els: [['rect', { x: 4, y: 8, width: 12, height: 12, rx: 2 }], ['path', { d: 'M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2' }]] },
+    upload: { els: [['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }], ['polyline', { points: '17 8 12 3 7 8' }], ['line', { x1: 12, y1: 3, x2: 12, y2: 15 }]] },
+    'cloud-upload': { els: [['polyline', { points: '16 16 12 12 8 16' }], ['line', { x1: 12, y1: 12, x2: 12, y2: 21 }], ['path', { d: 'M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3' }]] },
+    trash: { els: [['polyline', { points: '3 6 5 6 21 6' }], ['path', { d: 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6' }], ['path', { d: 'M10 11v6' }], ['path', { d: 'M14 11v6' }], ['path', { d: 'M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2' }]] },
+    edit: { els: [['path', { d: 'M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7' }], ['path', { d: 'M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z' }]] },
+    plus: { els: [['line', { x1: 12, y1: 5, x2: 12, y2: 19 }], ['line', { x1: 5, y1: 12, x2: 19, y2: 12 }]] },
+    'plus-circle': { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['line', { x1: 12, y1: 8, x2: 12, y2: 16 }], ['line', { x1: 8, y1: 12, x2: 16, y2: 12 }]] },
+    check: { els: [['polyline', { points: '20 6 9 17 4 12' }]] },
+    'check-circle': { els: [['path', { d: 'M22 11.08V12a10 10 0 1 1-5.93-9.14' }], ['polyline', { points: '22 4 12 14.01 9 11.01' }]] },
+    x: { els: [['line', { x1: 18, y1: 6, x2: 6, y2: 18 }], ['line', { x1: 6, y1: 6, x2: 18, y2: 18 }]] },
+    'alert-triangle': { els: [['path', { d: 'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' }], ['line', { x1: 12, y1: 9, x2: 12, y2: 13 }], ['circle', { cx: 12, cy: 17, r: 0.7, fill: 'currentColor' }]] },
+    'alert-circle': { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['line', { x1: 12, y1: 8, x2: 12, y2: 12 }], ['circle', { cx: 12, cy: 16, r: 0.7, fill: 'currentColor' }]] },
+    ban: { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['line', { x1: 4.93, y1: 4.93, x2: 19.07, y2: 19.07 }]] },
+    eye: { els: [['path', { d: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z' }], ['circle', { cx: 12, cy: 12, r: 3 }]] },
+    'eye-off': { els: [['path', { d: 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94' }], ['path', { d: 'M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19' }], ['line', { x1: 1, y1: 1, x2: 23, y2: 23 }]] },
+    key: { els: [['path', { d: 'm21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4' }]] },
+    unlock: { els: [['rect', { x: 3, y: 11, width: 18, height: 11, rx: 2 }], ['path', { d: 'M7 11V7a5 5 0 0 1 9.9-1' }]] },
+    'log-out': { els: [['path', { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' }], ['polyline', { points: '16 17 21 12 16 7' }], ['line', { x1: 21, y1: 12, x2: 9, y2: 12 }]] },
+    search: { els: [['circle', { cx: 11, cy: 11, r: 8 }], ['line', { x1: 21, y1: 21, x2: 16.65, y2: 16.65 }]] },
+    sliders: { els: [['line', { x1: 4, y1: 21, x2: 4, y2: 14 }], ['line', { x1: 4, y1: 10, x2: 4, y2: 3 }], ['line', { x1: 12, y1: 21, x2: 12, y2: 12 }], ['line', { x1: 12, y1: 8, x2: 12, y2: 3 }], ['line', { x1: 20, y1: 21, x2: 20, y2: 16 }], ['line', { x1: 20, y1: 12, x2: 20, y2: 3 }], ['line', { x1: 1, y1: 14, x2: 7, y2: 14 }], ['line', { x1: 9, y1: 8, x2: 15, y2: 8 }], ['line', { x1: 17, y1: 16, x2: 23, y2: 16 }]] },
+    palette: { els: [['circle', { cx: 13.5, cy: 6.5, r: 0.7, fill: 'currentColor' }], ['circle', { cx: 17.5, cy: 10.5, r: 0.7, fill: 'currentColor' }], ['circle', { cx: 8.5, cy: 7.5, r: 0.7, fill: 'currentColor' }], ['circle', { cx: 6.5, cy: 12.5, r: 0.7, fill: 'currentColor' }], ['path', { d: 'M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z' }]] },
+    brush: { els: [['path', { d: 'm9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08' }], ['path', { d: 'M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z' }]] },
+    wand: { els: [['path', { d: 'm15 4-1 1 4 4 1-1a2.83 2.83 0 0 0-4-4z' }], ['path', { d: 'm13 6-9.5 9.5a2.12 2.12 0 0 0 3 3L16 9' }], ['path', { d: 'M5 3v4M3 5h4M19 15v4M17 17h4' }]] },
+    zap: { els: [['polygon', { points: '13 2 3 14 12 14 11 22 21 10 12 10 13 2' }]] },
+    flame: { els: [['path', { d: 'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z' }]] },
+    snowflake: { els: [['line', { x1: 2, y1: 12, x2: 22, y2: 12 }], ['line', { x1: 12, y1: 2, x2: 12, y2: 22 }], ['path', { d: 'm20 16-4-4 4-4' }], ['path', { d: 'm4 8 4 4-4 4' }], ['path', { d: 'm16 4-4 4-4-4' }], ['path', { d: 'm8 20 4-4 4 4' }]] },
+    sun: { els: [['circle', { cx: 12, cy: 12, r: 5 }], ['line', { x1: 12, y1: 1, x2: 12, y2: 3 }], ['line', { x1: 12, y1: 21, x2: 12, y2: 23 }], ['line', { x1: 4.22, y1: 4.22, x2: 5.64, y2: 5.64 }], ['line', { x1: 18.36, y1: 18.36, x2: 19.78, y2: 19.78 }], ['line', { x1: 1, y1: 12, x2: 3, y2: 12 }], ['line', { x1: 21, y1: 12, x2: 23, y2: 12 }], ['line', { x1: 4.22, y1: 19.78, x2: 5.64, y2: 18.36 }], ['line', { x1: 18.36, y1: 5.64, x2: 19.78, y2: 4.22 }]] },
+    moon: { els: [['path', { d: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z' }]] },
+    music: { els: [['path', { d: 'M9 18V5l12-2v13' }], ['circle', { cx: 6, cy: 18, r: 3 }], ['circle', { cx: 18, cy: 16, r: 3 }]] },
+    headphones: { els: [['path', { d: 'M3 18v-6a9 9 0 0 1 18 0v6' }], ['path', { d: 'M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z' }]] },
+    mic: { els: [['path', { d: 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z' }], ['path', { d: 'M19 10v2a7 7 0 0 1-14 0v-2' }], ['line', { x1: 12, y1: 19, x2: 12, y2: 23 }], ['line', { x1: 8, y1: 23, x2: 16, y2: 23 }]] },
+    volume: { els: [['polygon', { points: '11 5 6 9 2 9 2 15 6 15 11 19 11 5' }], ['path', { d: 'M15.54 8.46a5 5 0 0 1 0 7.07' }], ['path', { d: 'M19.07 4.93a10 10 0 0 1 0 14.14' }]] },
+    camera: { els: [['path', { d: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z' }], ['circle', { cx: 12, cy: 13, r: 4 }]] },
+    monitor: { els: [['rect', { x: 2, y: 3, width: 20, height: 14, rx: 2 }], ['line', { x1: 8, y1: 21, x2: 16, y2: 21 }], ['line', { x1: 12, y1: 17, x2: 12, y2: 21 }]] },
+    smartphone: { els: [['rect', { x: 5, y: 2, width: 14, height: 20, rx: 2 }], ['line', { x1: 12, y1: 18, x2: 12.01, y2: 18 }]] },
+    laptop: { els: [['path', { d: 'M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9' }], ['path', { d: 'M2 16h20l-1.5 3h-17z' }]] },
+    cpu: { els: [['rect', { x: 4, y: 4, width: 16, height: 16, rx: 2 }], ['rect', { x: 9, y: 9, width: 6, height: 6 }], ['path', { d: 'M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3' }]] },
+    'hard-drive': { els: [['line', { x1: 22, y1: 12, x2: 2, y2: 12 }], ['path', { d: 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z' }], ['circle', { cx: 6, cy: 16, r: 0.7, fill: 'currentColor' }], ['circle', { cx: 10, cy: 16, r: 0.7, fill: 'currentColor' }]] },
+    database: { els: [['ellipse', { cx: 12, cy: 5, rx: 9, ry: 3 }], ['path', { d: 'M21 12c0 1.66-4 3-9 3s-9-1.34-9-3' }], ['path', { d: 'M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5' }]] },
+    wifi: { els: [['path', { d: 'M5 12.55a11 11 0 0 1 14.08 0' }], ['path', { d: 'M1.42 9a16 16 0 0 1 21.16 0' }], ['path', { d: 'M8.53 16.11a6 6 0 0 1 6.95 0' }], ['circle', { cx: 12, cy: 20, r: 0.8, fill: 'currentColor' }]] },
+    server: { els: [['rect', { x: 2, y: 2, width: 20, height: 8, rx: 2 }], ['rect', { x: 2, y: 14, width: 20, height: 8, rx: 2 }], ['circle', { cx: 6, cy: 6, r: 0.7, fill: 'currentColor' }], ['circle', { cx: 6, cy: 18, r: 0.7, fill: 'currentColor' }]] },
+    package: { els: [['path', { d: 'm7.5 4.27 9 5.15' }], ['path', { d: 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z' }], ['path', { d: 'm3.3 7 8.7 5 8.7-5' }], ['path', { d: 'M12 22V12' }]] },
+    box: { els: [['path', { d: 'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z' }], ['polyline', { points: '3.27 6.96 12 12.01 20.73 6.96' }], ['line', { x1: 12, y1: 22.08, x2: 12, y2: 12 }]] },
+    archive: { els: [['polyline', { points: '21 8 21 21 3 21 3 8' }], ['rect', { x: 1, y: 3, width: 22, height: 5 }], ['line', { x1: 10, y1: 12, x2: 14, y2: 12 }]] },
+    bookmark: { els: [['path', { d: 'm19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' }]] },
+    flag: { els: [['path', { d: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z' }], ['line', { x1: 4, y1: 22, x2: 4, y2: 15 }]] },
+    tag: { els: [['path', { d: 'M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z' }], ['circle', { cx: 7, cy: 7, r: 0.8, fill: 'currentColor' }]] },
+    award: { els: [['circle', { cx: 12, cy: 8, r: 6 }], ['path', { d: 'M15.477 12.89 17 22l-5-3-5 3 1.523-9.11' }]] },
+    gem: { els: [['polygon', { points: '6 3 18 3 22 9 12 22 2 9 6 3' }], ['polyline', { points: '2 9 22 9' }], ['polyline', { points: '12 22 8 9 12 3 16 9 12 22' }]] },
+    coins: { els: [['circle', { cx: 8, cy: 8, r: 6 }], ['path', { d: 'M18.09 10.37A6 6 0 1 1 10.34 18' }], ['path', { d: 'M7 6h1v4' }]] },
+    rocket: { els: [['path', { d: 'M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z' }], ['path', { d: 'm12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z' }], ['path', { d: 'M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0' }], ['path', { d: 'M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5' }]] },
+    gamepad: { els: [['rect', { x: 2, y: 6, width: 20, height: 12, rx: 2 }], ['path', { d: 'M6 12h4M8 10v4' }], ['circle', { cx: 15, cy: 13, r: 0.8, fill: 'currentColor' }], ['circle', { cx: 18, cy: 11, r: 0.8, fill: 'currentColor' }]] },
+    dice: { els: [['rect', { x: 3, y: 3, width: 18, height: 18, rx: 2 }], ['circle', { cx: 8.5, cy: 8.5, r: 0.9, fill: 'currentColor' }], ['circle', { cx: 15.5, cy: 8.5, r: 0.9, fill: 'currentColor' }], ['circle', { cx: 12, cy: 12, r: 0.9, fill: 'currentColor' }], ['circle', { cx: 8.5, cy: 15.5, r: 0.9, fill: 'currentColor' }], ['circle', { cx: 15.5, cy: 15.5, r: 0.9, fill: 'currentColor' }]] },
+    target: { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['circle', { cx: 12, cy: 12, r: 6 }], ['circle', { cx: 12, cy: 12, r: 2 }]] },
+    smile: { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['path', { d: 'M8 14s1.5 2 4 2 4-2 4-2' }], ['circle', { cx: 9, cy: 9, r: 0.8, fill: 'currentColor' }], ['circle', { cx: 15, cy: 9, r: 0.8, fill: 'currentColor' }]] },
+    'message-circle': { els: [['path', { d: 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z' }]] },
+    share: { els: [['circle', { cx: 18, cy: 5, r: 3 }], ['circle', { cx: 6, cy: 12, r: 3 }], ['circle', { cx: 18, cy: 19, r: 3 }], ['line', { x1: 8.59, y1: 13.51, x2: 15.42, y2: 17.49 }], ['line', { x1: 15.41, y1: 6.51, x2: 8.59, y2: 10.49 }]] },
+    copy: { els: [['rect', { x: 9, y: 9, width: 13, height: 13, rx: 2 }], ['path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }]] },
+    clock: { els: [['circle', { cx: 12, cy: 12, r: 10 }], ['polyline', { points: '12 6 12 12 16 14' }]] },
+    hourglass: { els: [['path', { d: 'M5 22h14M5 2h14' }], ['path', { d: 'M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22' }], ['path', { d: 'M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2' }]] },
+    power: { els: [['path', { d: 'M18.36 6.64a9 9 0 1 1-12.73 0' }], ['line', { x1: 12, y1: 2, x2: 12, y2: 12 }]] },
+    pause: { els: [['rect', { x: 6, y: 4, width: 4, height: 16 }], ['rect', { x: 14, y: 4, width: 4, height: 16 }]] },
+    'chevron-up': { els: [['polyline', { points: '18 15 12 9 6 15' }]] },
+    'chevron-left': { els: [['polyline', { points: '15 18 9 12 15 6' }]] },
+    'chevron-right': { els: [['polyline', { points: '9 18 15 12 9 6' }]] },
+    'arrow-left': { els: [['line', { x1: 19, y1: 12, x2: 5, y2: 12 }], ['polyline', { points: '12 19 5 12 12 5' }]] },
+    'arrow-right': { els: [['line', { x1: 5, y1: 12, x2: 19, y2: 12 }], ['polyline', { points: '12 5 19 12 12 19' }]] },
+    'arrow-up': { els: [['line', { x1: 12, y1: 19, x2: 12, y2: 5 }], ['polyline', { points: '5 12 12 5 19 12' }]] },
+    'arrow-down': { els: [['line', { x1: 12, y1: 5, x2: 12, y2: 19 }], ['polyline', { points: '19 12 12 19 5 12' }]] },
+    list: { els: [['line', { x1: 8, y1: 6, x2: 21, y2: 6 }], ['line', { x1: 8, y1: 12, x2: 21, y2: 12 }], ['line', { x1: 8, y1: 18, x2: 21, y2: 18 }], ['circle', { cx: 3.5, cy: 6, r: 0.7, fill: 'currentColor' }], ['circle', { cx: 3.5, cy: 12, r: 0.7, fill: 'currentColor' }], ['circle', { cx: 3.5, cy: 18, r: 0.7, fill: 'currentColor' }]] },
+    grid: { els: [['rect', { x: 3, y: 3, width: 7, height: 7 }], ['rect', { x: 14, y: 3, width: 7, height: 7 }], ['rect', { x: 14, y: 14, width: 7, height: 7 }], ['rect', { x: 3, y: 14, width: 7, height: 7 }]] },
+    layout: { els: [['rect', { x: 3, y: 3, width: 18, height: 18, rx: 2 }], ['line', { x1: 3, y1: 9, x2: 21, y2: 9 }], ['line', { x1: 9, y1: 21, x2: 9, y2: 9 }]] },
+    youtube: { fill: true, els: [['path', { d: 'M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z' }]] },
+    twitch: { els: [['path', { d: 'M21 2H3v16h5v4l4-4h5l4-4V2z' }], ['line', { x1: 11, y1: 7, x2: 11, y2: 11 }], ['line', { x1: 16, y1: 7, x2: 16, y2: 11 }]] },
+    github: { fill: true, els: [['path', { d: 'M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.1 11.1 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.55C20.21 21.39 23.5 17.08 23.5 12 23.5 5.73 18.27.5 12 .5z' }]] },
 };
 
 const DEFAULT_SYSTEM_ICONS = {
@@ -84,6 +219,8 @@ const DEFAULT_SYSTEM_ICONS = {
     settings_launch_close: 'minus',
     settings_launch_close_all: 'x-circle',
     settings_launch_open: 'restore',
+    settings_skin_dropzone: 'cloud-upload',
+    settings_lang_selector: 'globe',
 };
 
 const SHADOW_MAP = {
@@ -116,6 +253,7 @@ const LOGIN_SELECTOR_MAP = {
     login_password_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(2)',
     login_button: '#login-btn',
     login_auth_divider: '#auth-divider',
+    login_microsoft_desc: '#microsoft-auth-desc',
     login_microsoft_section: '#microsoft-auth-section',
     login_forgot_link: '#password-reset-link',
     login_register_link: '#new-user-link',
@@ -182,6 +320,8 @@ let dropdownDismissBound = false;
 let currentUiLang = 'en';
 const originalMounts = new WeakMap();
 let settingsTabObserver = null;
+let accountsObserver = null;
+let lastAccountsPanelItem = null;
 
 function rememberOriginalMount(node) {
     if (node && !originalMounts.has(node) && node.parentNode) {
@@ -344,7 +484,7 @@ export function extractYouTubeId(raw) {
     }
 }
 
-function createSvgIcon(iconName, sizePx = 18) {
+function createSvgIcon(iconName, sizePx = 18, iconColor = '') {
     const spec = SVG_ICONS[iconName];
     if (!spec) return null;
     const NS = 'http://www.w3.org/2000/svg';
@@ -374,11 +514,14 @@ function createSvgIcon(iconName, sizePx = 18) {
     wrap.className = 'cc-svg-ico';
     wrap.style.width = `${sizePx}px`;
     wrap.style.height = `${sizePx}px`;
+    if (iconColor && !spec.rawColor) {
+        wrap.style.color = iconColor;
+    }
     wrap.appendChild(svg);
     return wrap;
 }
 
-function appendIconNode(container, iconName, iconUrl, sizePx = 18) {
+function appendIconNode(container, iconName, iconUrl, sizePx = 18, iconColor = '') {
     const safeIconUrl = safeHttpUrl(iconUrl || '');
     if (safeIconUrl) {
         const img = document.createElement('img');
@@ -391,7 +534,7 @@ function appendIconNode(container, iconName, iconUrl, sizePx = 18) {
         return true;
     }
     if (iconName && iconName !== 'none') {
-        const svg = createSvgIcon(iconName, sizePx);
+        const svg = createSvgIcon(iconName, sizePx, iconColor);
         if (svg) {
             container.appendChild(svg);
             return true;
@@ -404,6 +547,35 @@ function clamp(val, min, max) {
     const num = Number(val);
     if (!Number.isFinite(num)) return min;
     return Math.max(min, Math.min(max, num));
+}
+
+function applyInteractiveStates(node, style = {}) {
+    if (!node || !style) return;
+    const setOrClear = (prop, attr, val) => {
+        if (val) {
+            node.style.setProperty(prop, val);
+            node.setAttribute(attr, '1');
+        } else {
+            node.style.removeProperty(prop);
+            node.removeAttribute(attr);
+        }
+    };
+    setOrClear('--cc-hover-bg', 'data-cc-hbg', style.hover_bg || '');
+    setOrClear('--cc-hover-color', 'data-cc-hc', style.hover_color || '');
+    setOrClear('--cc-hover-border-color', 'data-cc-hbd', style.hover_border_color || '');
+    setOrClear(
+        '--cc-hover-shadow',
+        'data-cc-hsh',
+        style.hover_shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.hover_shadow) ? SHADOW_MAP[style.hover_shadow] : ''
+    );
+    setOrClear('--cc-active-bg', 'data-cc-abg', style.active_bg || '');
+    setOrClear('--cc-active-color', 'data-cc-ac', style.active_color || '');
+    setOrClear('--cc-active-border-color', 'data-cc-abd', style.active_border_color || '');
+    setOrClear(
+        '--cc-active-shadow',
+        'data-cc-ash',
+        style.active_shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.active_shadow) ? SHADOW_MAP[style.active_shadow] : ''
+    );
 }
 
 function applySafeStyle(node, style = {}, theme = {}, options = false) {
@@ -452,10 +624,12 @@ function applySafeStyle(node, style = {}, theme = {}, options = false) {
         if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) {
             node.style.boxShadow = SHADOW_MAP[style.shadow];
         }
+        applyInteractiveStates(node, style);
     }
     if (style.color) node.style.color = style.color;
-    if (style.font_family && FONT_STACKS[style.font_family]) {
-        node.style.fontFamily = FONT_STACKS[style.font_family];
+    const fontStack = resolveFontStack(style);
+    if (fontStack) {
+        node.style.fontFamily = fontStack;
     }
     if (style.font_size !== null && style.font_size !== undefined) {
         node.style.fontSize = `${clamp(style.font_size, 10, 72)}px`;
@@ -481,9 +655,96 @@ function applySafeStyle(node, style = {}, theme = {}, options = false) {
 function applyTextProps(elNode, style = {}) {
     if (!elNode || !style) return;
     if (style.color) elNode.style.color = style.color;
-    if (style.font_family && FONT_STACKS[style.font_family]) elNode.style.fontFamily = FONT_STACKS[style.font_family];
+    const fontStack = resolveFontStack(style);
+    if (fontStack) elNode.style.fontFamily = fontStack;
     if (style.font_size !== null && style.font_size !== undefined) elNode.style.fontSize = `${clamp(style.font_size, 10, 72)}px`;
     if (style.font_weight) elNode.style.fontWeight = String(style.font_weight);
+}
+
+function applyAccountCardCustomization(accountsHost, item) {
+    if (!accountsHost || !item) return;
+    const ac = item.content?.account_card || {};
+    const style = item.style || {};
+
+    const setVar = (name, val) => {
+        if (val !== '' && val !== null && val !== undefined) {
+            accountsHost.style.setProperty(name, String(val));
+        } else {
+            accountsHost.style.removeProperty(name);
+        }
+    };
+    setVar('--cc-acc-gap', ac.gap ? `${clamp(ac.gap, 4, 32)}px` : '');
+    setVar('--cc-acc-card-bg', ac.card_bg || '');
+    setVar('--cc-acc-card-border', ac.card_border || '');
+    setVar('--cc-acc-card-height', ac.card_height ? `${clamp(ac.card_height, 52, 120)}px` : '');
+    setVar('--cc-acc-card-radius', ac.card_radius !== null && ac.card_radius !== undefined ? `${clamp(ac.card_radius, 0, 48)}px` : '');
+    setVar('--cc-acc-avatar-size', ac.avatar_size ? `${clamp(ac.avatar_size, 24, 72)}px` : '');
+    setVar('--cc-acc-avatar-radius', ac.avatar_radius !== null && ac.avatar_radius !== undefined ? `${clamp(ac.avatar_radius, 0, 36)}px` : '');
+    setVar('--cc-acc-name-color', ac.name_color || '');
+    setVar('--cc-acc-uuid-color', ac.uuid_color || '');
+    setVar('--cc-acc-del-bg', ac.delete_bg || '');
+    setVar('--cc-acc-del-border', ac.delete_border || '');
+    setVar('--cc-acc-del-color', ac.delete_color || '');
+    setVar('--cc-badge-az-bg', ac.badge_az_bg || '');
+    setVar('--cc-badge-az-color', ac.badge_az_color || '');
+    setVar('--cc-badge-ms-bg', ac.badge_ms_bg || '');
+    setVar('--cc-badge-ms-color', ac.badge_ms_color || '');
+
+    const showAvatar = ac.show_avatar !== false;
+    const showName = ac.show_name !== false;
+    const showUuid = ac.show_uuid !== false;
+    const showBadge = ac.show_badge !== false;
+    const showDelete = ac.show_delete !== false;
+    const delIcon = ac.delete_icon && ac.delete_icon !== 'none' ? ac.delete_icon : '';
+    const delIconUrl = safeHttpUrl(ac.delete_icon_url || '');
+
+    accountsHost.querySelectorAll('.account').forEach((card) => {
+        applyInteractiveStates(card, style);
+        const img = card.querySelector('.account-image');
+        if (img) img.style.display = showAvatar ? '' : 'none';
+        const nameEl = card.querySelector('.account-name');
+        if (nameEl) {
+            nameEl.style.display = showName ? '' : 'none';
+            applyTextProps(nameEl, style);
+            if (ac.name_color) nameEl.style.color = ac.name_color;
+        }
+        const uuidEl = card.querySelector('.account-uuid');
+        const uuidTextEl = card.querySelector('.account-uuid-text');
+        const badgeEl = card.querySelector('.account-provider-badge');
+        if (uuidEl) {
+            uuidEl.style.display = (showUuid || showBadge) ? '' : 'none';
+            applyTextProps(uuidEl, { font_family: style.font_family, custom_font: style.custom_font });
+        }
+        if (uuidTextEl) {
+            uuidTextEl.style.display = showUuid ? '' : 'none';
+            if (ac.uuid_color) uuidTextEl.style.color = ac.uuid_color;
+        }
+        if (badgeEl) {
+            badgeEl.style.display = showBadge ? '' : 'none';
+        }
+        const delWrap = card.querySelector('.account-delete');
+        if (delWrap) {
+            delWrap.style.display = showDelete ? '' : 'none';
+            if (showDelete && (delIcon || delIconUrl)) {
+                if (!delWrap.dataset.ccOrigSaved) {
+                    delWrap.dataset.ccOrigSaved = '1';
+                }
+                delWrap.textContent = '';
+                appendIconNode(delWrap, delIcon, delIconUrl, 18, ac.delete_color || '');
+            }
+        }
+    });
+}
+
+function ensureAccountsObserver(accountsHost) {
+    if (!accountsHost || typeof MutationObserver === 'undefined') return;
+    if (accountsObserver) accountsObserver.disconnect();
+    accountsObserver = new MutationObserver(() => {
+        if (lastAccountsPanelItem && accountsHost.isConnected) {
+            applyAccountCardCustomization(accountsHost, lastAccountsPanelItem);
+        }
+    });
+    accountsObserver.observe(accountsHost, { childList: true });
 }
 
 function applySystemElementStyles(target, item, theme) {
@@ -503,6 +764,9 @@ function applySystemElementStyles(target, item, theme) {
             if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) {
                 btn.style.setProperty('--cc-launch-shadow', SHADOW_MAP[style.shadow]);
             }
+            if (style.icon_color) {
+                btn.querySelectorAll('.cc-svg-ico, i').forEach((ico) => { ico.style.color = style.icon_color; });
+            }
         }
         if (style.opacity !== null && style.opacity !== undefined) {
             const op = clamp(style.opacity, 0.1, 1);
@@ -510,7 +774,7 @@ function applySystemElementStyles(target, item, theme) {
             else target.style.removeProperty('opacity');
         }
         const tipEl = target.querySelector('.launch-tooltip');
-        if (tipEl) applyTextProps(tipEl, { font_family: style.font_family });
+        if (tipEl) applyTextProps(tipEl, { font_family: style.font_family, custom_font: style.custom_font });
         return;
     }
 
@@ -538,7 +802,8 @@ function applySystemElementStyles(target, item, theme) {
             target.style.setProperty('--cc-slider-radius', r);
             target.style.setProperty('--cc-slider-thumb-radius', r);
         }
-        if (style.font_family && FONT_STACKS[style.font_family]) target.style.setProperty('--cc-slider-font-family', FONT_STACKS[style.font_family]);
+        const sliderFont = resolveFontStack(style);
+        if (sliderFont) target.style.setProperty('--cc-slider-font-family', sliderFont);
         if (style.font_size !== null && style.font_size !== undefined) target.style.setProperty('--cc-slider-font-size', `${clamp(style.font_size, 10, 48)}px`);
         if (style.font_weight) target.style.setProperty('--cc-slider-font-weight', String(style.font_weight));
         if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) {
@@ -559,6 +824,8 @@ function applySystemElementStyles(target, item, theme) {
             if (op < 1) target.style.opacity = String(op);
             else target.style.removeProperty('opacity');
         }
+        if (style.hover_color) target.style.setProperty('--cc-hover-color', style.hover_color);
+        if (style.active_color) target.style.setProperty('--cc-active-color', style.active_color);
         return;
     }
 
@@ -566,7 +833,16 @@ function applySystemElementStyles(target, item, theme) {
         const labelEl = target.querySelector('label');
         const inputEl = target.querySelector('.login-input');
         if (labelEl) applyTextProps(labelEl, style);
-        if (inputEl) applySafeStyle(inputEl, style, theme, { isSystem: true });
+        if (inputEl) {
+            applySafeStyle(inputEl, style, theme, { isSystem: true });
+            if (style.placeholder_color) {
+                inputEl.style.setProperty('--cc-placeholder-color', style.placeholder_color);
+                inputEl.setAttribute('data-cc-placeholder', '1');
+            } else {
+                inputEl.style.removeProperty('--cc-placeholder-color');
+                inputEl.removeAttribute('data-cc-placeholder');
+            }
+        }
         if (style.opacity !== null && style.opacity !== undefined) {
             const op = clamp(style.opacity, 0.1, 1);
             if (op < 1) target.style.opacity = String(op);
@@ -591,9 +867,12 @@ function applySystemElementStyles(target, item, theme) {
 
     if (id === 'login_microsoft_section') {
         const msBtn = target.querySelector('#microsoft-login-btn');
-        const msDesc = target.querySelector('#microsoft-auth-desc');
-        if (msBtn) applySafeStyle(msBtn, style, theme, { isSystem: true });
-        if (msDesc) applyTextProps(msDesc, style);
+        if (msBtn) {
+            applySafeStyle(msBtn, style, theme, { isSystem: true });
+            if (style.icon_color) {
+                msBtn.querySelectorAll('.cc-svg-ico').forEach((ico) => { ico.style.color = style.icon_color; });
+            }
+        }
         if (style.opacity !== null && style.opacity !== undefined) {
             const op = clamp(style.opacity, 0.1, 1);
             if (op < 1) target.style.opacity = String(op);
@@ -605,12 +884,10 @@ function applySystemElementStyles(target, item, theme) {
     if (id === 'settings_skin_dropzone') {
         const dz = target.querySelector('.skin-dropzone');
         if (dz) applySafeStyle(dz, style, theme, { isSystem: true });
-        target.querySelectorAll('.dropzone-text, .dropzone-subtext, .dropzone-requirements, .dropzone-icon').forEach((n) => {
-            if (n.classList.contains('dropzone-icon')) {
-                if (style.color) n.style.color = style.color;
-            } else {
-                applyTextProps(n, style);
-            }
+        target.querySelectorAll('.dropzone-text, .dropzone-subtext, .dropzone-requirements').forEach((n) => applyTextProps(n, style));
+        target.querySelectorAll('.dropzone-icon, .cc-svg-ico').forEach((n) => {
+            const ic = style.icon_color || style.color || '';
+            if (ic) n.style.color = ic;
         });
         if (style.opacity !== null && style.opacity !== undefined) {
             const op = clamp(style.opacity, 0.1, 1);
@@ -648,7 +925,7 @@ function applySystemElementStyles(target, item, theme) {
         const ico = target.querySelector('.maintenance-notice-icon');
         if (card) applySafeStyle(card, style, theme, { isSystem: true });
         if (txt) applyTextProps(txt, style);
-        if (ico && style.color) ico.style.color = style.color;
+        if (ico && (style.icon_color || style.color)) ico.style.color = style.icon_color || style.color;
         if (style.opacity !== null && style.opacity !== undefined) {
             const op = clamp(style.opacity, 0.1, 1);
             if (op < 1) target.style.opacity = String(op);
@@ -663,15 +940,24 @@ function applySystemElementStyles(target, item, theme) {
         isTabPanel: id.endsWith('_panel'),
     });
 
+    if (id === 'login_card') {
+        if (style.shadow === 'none' || style.bg) {
+            target.style.setProperty('--cc-card-glow', 'none');
+        } else {
+            target.style.removeProperty('--cc-card-glow');
+        }
+    }
+
     // Propagate text / font / card overrides to real inner child nodes that declare explicit CSS font/color
     if (id === 'login_header') {
         const titleEl = target.querySelector('#login-title');
         if (titleEl) applyTextProps(titleEl, style);
-        const iconEl = target.querySelector('#login-header-icon, .cc-svg-ico');
+        const iconEl = target.querySelector('#login-header-icon');
         if (iconEl) {
-            if (style.color) iconEl.style.color = style.color;
-            if (style.font_size !== null && style.font_size !== undefined) {
-                const sz = `${Math.round(clamp(style.font_size, 14, 72) * 1.4)}px`;
+            if (style.icon_color || style.color) iconEl.style.color = style.icon_color || style.color;
+            if (style.icon_size || (style.font_size !== null && style.font_size !== undefined)) {
+                const szNum = style.icon_size ? clamp(style.icon_size, 14, 72) : Math.round(clamp(style.font_size, 14, 72) * 1.4);
+                const sz = `${szNum}px`;
                 iconEl.style.setProperty('--cc-login-icon-size', sz);
                 iconEl.style.fontSize = sz;
                 if (iconEl.classList.contains('cc-svg-ico')) {
@@ -686,18 +972,27 @@ function applySystemElementStyles(target, item, theme) {
     } else if (id === 'settings_lang_selector') {
         const info = target.querySelector('#lang-info');
         const sel = target.querySelector('#language-select');
+        const icoWrap = target.querySelector('.cc-lang-ico-wrap');
         if (info) applyTextProps(info, style);
+        if (icoWrap && (style.icon_color || style.color)) icoWrap.style.color = style.icon_color || style.color;
         if (sel) {
             applyTextProps(sel, style);
+            if (style.bg) sel.style.background = style.bg;
             if (style.border_color) sel.style.borderColor = style.border_color;
             if (style.radius !== null && style.radius !== undefined) sel.style.borderRadius = `${clamp(style.radius, 0, 48)}px`;
+            applyInteractiveStates(sel, style);
         }
     } else if (id === 'settings_ram_stats') {
         target.querySelectorAll('#total-ram, #free-ram').forEach((n) => applyTextProps(n, style));
     } else if (id === 'settings_mods_list') {
         target.querySelectorAll('.mods-container, .mods-container-name h2, .mod-description').forEach((n) => applyTextProps(n, style));
     } else if (id === 'settings_accounts_panel') {
-        target.querySelectorAll('.account-name, .account-uuid').forEach((n) => applyTextProps(n, style));
+        const accountsHost = target.querySelector('.accounts');
+        if (accountsHost) {
+            lastAccountsPanelItem = item;
+            applyAccountCardCustomization(accountsHost, item);
+            ensureAccountsObserver(accountsHost);
+        }
     } else if (id === 'settings_skin_viewer') {
         const box = target.querySelector('.skin-2d-fallback-wrap, .skin-3d-canvas, .skin-renderer-settings');
         if (box) {
@@ -715,9 +1010,13 @@ function applySystemElementStyles(target, item, theme) {
                 box.style.webkitBackdropFilter = bv;
             }
         }
-        target.querySelectorAll('.skin-rotate-hint, .skin-model-btn').forEach((n) => applyTextProps(n, style));
+        target.querySelectorAll('.skin-rotate-hint, .skin-model-btn').forEach((n) => {
+            applyTextProps(n, style);
+            if (n.classList.contains('skin-model-btn')) applyInteractiveStates(n, style);
+        });
     } else if (id === 'settings_capes_section') {
         target.querySelectorAll('#capesSectionTitle, .cape-card-label').forEach((n) => applyTextProps(n, style));
+        target.querySelectorAll('.cape-card').forEach((n) => applyInteractiveStates(n, style));
     } else if (id === 'server_status') {
         target.querySelectorAll('.server-text .name, .server-text .desc, .etat-text .text').forEach((n) => applyTextProps(n, style));
     } else if (id === 'news_section') {
@@ -773,10 +1072,10 @@ function applyTheme(theme = {}, hasBackdropNavbar = false) {
     }
     if (theme.glass_blur !== undefined) root.style.setProperty('--cc-glass-blur', `${clamp(theme.glass_blur, 0, 32)}px`);
     if (theme.sidebar_width !== undefined) root.style.setProperty('--cc-sidebar-width', `${clamp(theme.sidebar_width, 48, 140)}px`);
-    if (theme.font_family && FONT_STACKS[theme.font_family]) {
-        const stack = FONT_STACKS[theme.font_family];
-        root.style.setProperty('--cc-font-family', stack);
-        document.body.style.fontFamily = stack;
+    const themeFontStack = resolveFontStack(theme);
+    if (themeFontStack) {
+        root.style.setProperty('--cc-font-family', themeFontStack);
+        document.body.style.fontFamily = themeFontStack;
     }
 
     const pos = ['left', 'right', 'top', 'bottom', 'none'].includes(theme.sidebar_position)
@@ -868,12 +1167,15 @@ function populateButtonNode(btn, item, fallbackText = '', includeChevron = false
     const s = item.style || {};
     const isSettingsTab = Boolean(item.id && item.id.startsWith('settings_') && item.id.endsWith('_tab'));
     const defaultIconPx = isSettingsTab ? 15 : 19;
-    const iconPx = s.font_size ? Math.round(clamp(s.font_size, 10, 48) * 1.15) : defaultIconPx;
+    const iconPx = s.icon_size
+        ? clamp(s.icon_size, 10, 64)
+        : (s.font_size ? Math.round(clamp(s.font_size, 10, 48) * 1.15) : defaultIconPx);
+    const iconColor = s.icon_color || '';
     const { iconName, iconUrl, showIcon, showText, text } = resolveButtonDisplay(item, fallbackText);
 
     btn.textContent = '';
     if (showIcon) {
-        appendIconNode(btn, iconName, iconUrl, iconPx);
+        appendIconNode(btn, iconName, iconUrl, iconPx, iconColor);
     }
     if (showText && text) {
         const span = document.createElement('span');
@@ -881,7 +1183,7 @@ function populateButtonNode(btn, item, fallbackText = '', includeChevron = false
         btn.appendChild(span);
     }
     if (includeChevron) {
-        const chev = createSvgIcon('chevron-down', 14);
+        const chev = createSvgIcon('chevron-down', 14, iconColor);
         if (chev) {
             chev.style.opacity = '0.82';
             btn.appendChild(chev);
@@ -1101,7 +1403,8 @@ function getDefaultTranslatedLabel(node, fallback = '') {
 
 function applySystemButtonCustomization(target, item) {
     const c = item.content || {};
-    const hasCustomIcon = Boolean((c.icon && c.icon !== DEFAULT_SYSTEM_ICONS[item.id]) || safeHttpUrl(c.icon_url || ''));
+    const s = item.style || {};
+    const hasCustomIcon = Boolean((c.icon && c.icon !== DEFAULT_SYSTEM_ICONS[item.id]) || safeHttpUrl(c.icon_url || '') || s.icon_color || s.icon_size);
     const hasCustomMode = c.icon_mode && c.icon_mode !== 'default';
     const locText = pickI18nLocal(item.text, item.text_i18n);
     const hasCustomText = Boolean(locText);
@@ -1116,6 +1419,81 @@ function applySystemButtonCustomization(target, item) {
         return;
     }
 
+    if (item.id === 'settings_lang_selector') {
+        const infoEl = target.querySelector('#lang-info');
+        if (infoEl && locText) {
+            appendSafeRichText(infoEl, locText);
+        }
+        const mode = c.icon_mode && c.icon_mode !== 'default' ? c.icon_mode : 'both';
+        const showIcon = mode === 'icon' || mode === 'both';
+        const showText = mode === 'text' || mode === 'both';
+        if (infoEl) infoEl.style.display = showText ? '' : 'none';
+        let existingWrap = target.querySelector('.cc-lang-ico-wrap');
+        if (showIcon) {
+            const iconName = c.icon === 'none' ? '' : (c.icon || DEFAULT_SYSTEM_ICONS.settings_lang_selector || 'globe');
+            const iconUrl = safeHttpUrl(c.icon_url || '');
+            const iconPx = s.icon_size ? clamp(s.icon_size, 10, 64) : 22;
+            const iconColor = s.icon_color || s.color || '';
+            if (iconName || iconUrl) {
+                if (!existingWrap) {
+                    existingWrap = document.createElement('span');
+                    existingWrap.className = 'cc-lang-ico-wrap';
+                    target.insertBefore(existingWrap, infoEl || target.firstChild);
+                }
+                existingWrap.textContent = '';
+                appendIconNode(existingWrap, iconName, iconUrl, iconPx, iconColor);
+            } else if (existingWrap) {
+                existingWrap.remove();
+            }
+        } else if (existingWrap) {
+            existingWrap.remove();
+        }
+        return;
+    }
+
+    if (item.id === 'settings_skin_dropzone') {
+        const dzText = target.querySelector('.dropzone-text');
+        const dzSub = target.querySelector('.dropzone-subtext');
+        const dzReq = target.querySelector('.dropzone-requirements');
+        const locSub = pickI18nLocal(c.subtitle, c.subtitle_i18n);
+        const locBody = pickI18nLocal(c.body, c.body_i18n);
+        if (dzText && locText) appendSafeRichText(dzText, locText);
+        if (dzSub && locSub) appendSafeRichText(dzSub, locSub);
+        if (dzReq && locBody) appendSafeRichText(dzReq, locBody);
+
+        const mode = c.icon_mode && c.icon_mode !== 'default' ? c.icon_mode : 'both';
+        const showIcon = mode === 'icon' || mode === 'both';
+        const showText = mode === 'text' || mode === 'both';
+        [dzText, dzSub, dzReq].forEach((n) => {
+            if (n) n.style.display = showText ? '' : 'none';
+        });
+
+        const icoEl = target.querySelector('.dropzone-icon, .cc-dz-custom-ico');
+        if (icoEl) {
+            if (!showIcon) {
+                icoEl.style.display = 'none';
+            } else {
+                icoEl.style.display = '';
+                const iconName = c.icon === 'none' ? '' : (c.icon || DEFAULT_SYSTEM_ICONS.settings_skin_dropzone || 'cloud-upload');
+                const iconUrl = safeHttpUrl(c.icon_url || '');
+                const iconPx = s.icon_size ? clamp(s.icon_size, 14, 72) : 38;
+                const iconColor = s.icon_color || s.color || '';
+                if (hasCustomIcon || hasCustomMode) {
+                    const holder = document.createElement('span');
+                    holder.className = 'dropzone-icon cc-dz-custom-ico';
+                    holder.style.display = 'inline-flex';
+                    holder.style.alignItems = 'center';
+                    holder.style.justifyContent = 'center';
+                    if (iconColor) holder.style.color = iconColor;
+                    if (appendIconNode(holder, iconName, iconUrl, iconPx, iconColor)) {
+                        icoEl.replaceWith(holder);
+                    }
+                }
+            }
+        }
+        return;
+    }
+
     if (item.id === 'settings_launch_close' || item.id === 'settings_launch_close_all' || item.id === 'settings_launch_open') {
         const tipEl = target.querySelector('.launch-tooltip');
         if (tipEl && locTip) tipEl.textContent = locTip;
@@ -1124,11 +1502,13 @@ function applySystemButtonCustomization(target, item) {
         if (!btn) return;
         const fallback = (tipEl && tipEl.textContent.trim()) || item.label || '';
         btn.classList.add('cc-has-custom-content');
-        const s = item.style || {};
-        const iconPx = s.font_size ? Math.round(clamp(s.font_size, 12, 64) * 1.4) : 34;
+        const iconPx = s.icon_size
+            ? clamp(s.icon_size, 12, 64)
+            : (s.font_size ? Math.round(clamp(s.font_size, 12, 64) * 1.4) : 34);
+        const iconColor = s.icon_color || '';
         const { iconName, iconUrl, showIcon, showText, text } = resolveButtonDisplay(item, fallback);
         btn.textContent = '';
-        if (showIcon) appendIconNode(btn, iconName, iconUrl, showText ? Math.min(iconPx, 28) : iconPx);
+        if (showIcon) appendIconNode(btn, iconName, iconUrl, showText ? Math.min(iconPx, 28) : iconPx, iconColor);
         if (showText && text) {
             const sp = document.createElement('span');
             sp.textContent = text;
@@ -1166,9 +1546,13 @@ function applySystemButtonCustomization(target, item) {
             if (!showIcon) {
                 iconEl.style.display = 'none';
             } else {
+                const szPx = s.icon_size ? clamp(s.icon_size, 14, 72) : 48;
                 const holder = document.createElement('span');
-                holder.className = 'cc-svg-ico';
-                if (appendIconNode(holder, iconName, iconUrl, 48)) {
+                holder.id = 'login-header-icon';
+                holder.className = 'cc-svg-ico login-icon';
+                // Preserve contextual display (e.g. display: none in Microsoft-only mode!)
+                holder.style.display = iconEl.style.display;
+                if (appendIconNode(holder, iconName, iconUrl, szPx, s.icon_color || s.color || '')) {
                     iconEl.replaceWith(holder);
                 }
             }
@@ -1176,6 +1560,10 @@ function applySystemButtonCustomization(target, item) {
     } else if (item.id === 'login_info') {
         if (locText && !target.textContent.trim()) {
             target.textContent = locText;
+        }
+    } else if (item.id === 'login_microsoft_desc') {
+        if (locText) {
+            appendSafeRichText(target, locText);
         }
     } else if (item.id === 'login_auth_divider') {
         const sp = target.querySelector('#auth-divider-text');
@@ -1255,6 +1643,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
     const CONTAINER_PRIORITY = new Set([
         'login_card',
         'login_azuriom_form',
+        'login_microsoft_section',
         'settings_sidebar',
         'settings_launch_options',
     ]);
@@ -1313,6 +1702,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                 item.id === 'login_cancel_btn' ||
                 item.id === 'login_azuriom_form' ||
                 item.id === 'login_auth_divider' ||
+                item.id === 'login_microsoft_desc' ||
                 item.id === 'login_microsoft_section' ||
                 item.id === 'login_button'
             ) {

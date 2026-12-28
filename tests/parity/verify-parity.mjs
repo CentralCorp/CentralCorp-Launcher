@@ -759,6 +759,129 @@ async function main() {
         assert(loginCheck.pLabColor === 'rgb(255, 136, 153)' && loginCheck.pRadius === '20px', 'password style failed');
         assert(loginCheck.divText === '—' && loginCheck.divLineColor === '#fbbf24', 'auth divider customization failed');
         console.log('  OK style-check: login_card + separate username/password + auth divider');
+
+        // ---- F. Advanced Customization Suite (Icons, Custom Fonts, Hover/Active, Dropzone, Accounts, Lang, MS Login) ----
+        const advLayout = clone(DEFAULT_LAYOUT);
+        advLayout.theme.custom_font = 'Chakra Petch';
+        const lh = advLayout.elements.login.find((e) => e.id === 'login_header');
+        lh.content = { icon: 'crown', icon_mode: 'both' };
+        lh.style = { icon_color: '#f59e0b', icon_size: 44 };
+        let msDescItem = advLayout.elements.login.find((e) => e.id === 'login_microsoft_desc');
+        if (!msDescItem) {
+            msDescItem = { id: 'login_microsoft_desc', type: 'system', label: 'Texte MS', protected: true, hideable: true, visible: true, text: '', text_i18n: {}, layout: { mode: 'default', x: 36.7, y: 56.5, w: 26.6, h: 6.0, z: 11, order: 8, align: 'center' }, style: {}, content: {} };
+            advLayout.elements.login.push(msDescItem);
+        }
+        msDescItem.text = 'Connexion sécurisée Xbox Live';
+        msDescItem.style = { color: '#38bdf8', font_size: 14 };
+        const advUf = advLayout.elements.login.find((e) => e.id === 'login_username_field');
+        advUf.style = { placeholder_color: '#ff6699', color: '#ffffff' };
+
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: advLayout, pageId: 'login', authMode: 'microsoft' })})`);
+        const msAdvCheck = await cdp.eval(`(() => {
+            const hIcon = document.getElementById('login-header-icon');
+            const hero = document.getElementById('login-ms-hero-logo');
+            const desc = document.getElementById('microsoft-auth-desc');
+            const gfont = document.head.querySelector('link[data-cc-gfont="chakra petch"]');
+            const uInp = document.querySelector('.panel.login .Mail');
+            return {
+                headerIconHidden: hIcon ? getComputedStyle(hIcon).display === 'none' : true,
+                heroVisible: hero ? getComputedStyle(hero).display !== 'none' : false,
+                descText: desc?.textContent || '',
+                descColor: desc ? getComputedStyle(desc).color : '',
+                hasGFontLink: Boolean(gfont && gfont.href.includes('Chakra+Petch')),
+                placeholderColorVar: uInp ? getComputedStyle(uInp).getPropertyValue('--cc-placeholder-color').trim() : '',
+                hasPlaceholderAttr: uInp?.getAttribute('data-cc-placeholder') === '1',
+                bodyFont: getComputedStyle(document.body).fontFamily,
+            };
+        })()`);
+        assert(msAdvCheck.headerIconHidden, 'login_header custom icon leaked in microsoft-only mode (double icon bug!)');
+        assert(msAdvCheck.heroVisible, 'Microsoft hero logo missing in microsoft-only mode');
+        assert(msAdvCheck.descText === 'Connexion sécurisée Xbox Live' && msAdvCheck.descColor === 'rgb(56, 189, 248)', `login_microsoft_desc failed: ${JSON.stringify(msAdvCheck)}`);
+        assert(msAdvCheck.hasGFontLink && msAdvCheck.bodyFont.includes('Chakra Petch'), `custom_font Google Font link/family failed: ${JSON.stringify(msAdvCheck)}`);
+        assert(msAdvCheck.placeholderColorVar === '#ff6699' && msAdvCheck.hasPlaceholderAttr, `placeholder_color failed: ${JSON.stringify(msAdvCheck)}`);
+        console.log('  OK adv-check: microsoft single icon fix + separate ms desc + placeholder_color + custom Google Font');
+
+        // F2: Lang selector text + rendered icon + hover/active isolation
+        const langAdv = advLayout.elements.settings.find((e) => e.id === 'settings_lang_selector');
+        langAdv.text = 'Choisissez votre langue préférée';
+        langAdv.content = { icon: 'globe', icon_mode: 'both' };
+        langAdv.style = { icon_color: '#22d3ee', icon_size: 28, hover_bg: '#1e293b', active_border_color: '#f43f5e' };
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: advLayout, pageId: 'settings', settingsCategory: 'lang' })})`);
+        const langAdvCheck = await cdp.eval(`(() => {
+            const info = document.getElementById('lang-info');
+            const ico = document.querySelector('#lang-selector-card .cc-lang-ico-wrap .cc-svg-ico');
+            const sel = document.getElementById('language-select');
+            return {
+                infoText: info?.textContent || '',
+                hasIcon: Boolean(ico && ico.querySelector('svg')),
+                icoSize: ico?.style.width,
+                icoColor: ico ? getComputedStyle(ico).color : '',
+                hasHbg: sel?.getAttribute('data-cc-hbg') === '1',
+                noHc: !sel?.hasAttribute('data-cc-hc'),
+                hasAbd: sel?.getAttribute('data-cc-abd') === '1',
+                hoverBg: sel ? getComputedStyle(sel).getPropertyValue('--cc-hover-bg').trim() : '',
+                activeBd: sel ? getComputedStyle(sel).getPropertyValue('--cc-active-border-color').trim() : '',
+            };
+        })()`);
+        assert(langAdvCheck.infoText === 'Choisissez votre langue préférée', `lang selector custom text failed: ${langAdvCheck.infoText}`);
+        assert(langAdvCheck.hasIcon && langAdvCheck.icoSize === '28px' && langAdvCheck.icoColor === 'rgb(34, 211, 238)', `lang selector icon failed: ${JSON.stringify(langAdvCheck)}`);
+        assert(langAdvCheck.hasHbg && langAdvCheck.noHc && langAdvCheck.hasAbd, `per-property hover/active isolation failed: ${JSON.stringify(langAdvCheck)}`);
+        console.log('  OK adv-check: lang selector icon+text+size+color & per-property hover/active isolation');
+
+        // F3: Skin PNG Dropzone full customization
+        const dzAdv = advLayout.elements.settings.find((e) => e.id === 'settings_skin_dropzone');
+        dzAdv.text = 'Glissez votre skin ici';
+        dzAdv.content = { icon: 'rocket', icon_mode: 'both', subtitle: 'Ou cliquez pour ouvrir', body: 'PNG 64x64 uniquement' };
+        dzAdv.style = { icon_color: '#a855f7', icon_size: 46, hover_bg: '#2e1065', active_border_color: '#c084fc' };
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: advLayout, pageId: 'settings', settingsCategory: 'skin' })})`);
+        const dzAdvCheck = await cdp.eval(`(() => {
+            const dz = document.querySelector('#skinUploadContainer .skin-dropzone');
+            const ico = document.querySelector('#skinUploadContainer .cc-dz-custom-ico .cc-svg-ico');
+            return {
+                text: document.querySelector('#skinUploadContainer .dropzone-text')?.textContent || '',
+                sub: document.querySelector('#skinUploadContainer .dropzone-subtext')?.textContent || '',
+                req: document.querySelector('#skinUploadContainer .dropzone-requirements')?.textContent || '',
+                hasSvg: Boolean(ico && ico.querySelector('svg')),
+                icoSize: ico?.style.width,
+                hasHoverBg: dz?.getAttribute('data-cc-hbg') === '1',
+                hasActiveBd: dz?.getAttribute('data-cc-abd') === '1',
+            };
+        })()`);
+        assert(dzAdvCheck.text === 'Glissez votre skin ici' && dzAdvCheck.sub === 'Ou cliquez pour ouvrir' && dzAdvCheck.req === 'PNG 64x64 uniquement', `dropzone texts failed: ${JSON.stringify(dzAdvCheck)}`);
+        assert(dzAdvCheck.hasSvg && dzAdvCheck.icoSize === '46px' && dzAdvCheck.hasHoverBg && dzAdvCheck.hasActiveBd, `dropzone icon/hover failed: ${JSON.stringify(dzAdvCheck)}`);
+        console.log('  OK adv-check: skin dropzone full icon, texts, and hover/active customization');
+
+        // F4: Account Card full customization (toggles, colors, avatar size, custom delete icon)
+        const accPanel = advLayout.elements.settings.find((e) => e.id === 'settings_accounts_panel');
+        accPanel.style = { hover_bg: '#0f172a', active_border_color: '#38bdf8' };
+        accPanel.content = {
+            account_card: {
+                show_avatar: true, show_name: true, show_uuid: false, show_badge: false, show_delete: true,
+                avatar_size: 42, avatar_radius: 21, card_bg: '#111827', card_border: '#374151', card_radius: 18,
+                card_height: 68, gap: 16, name_color: '#fde047', uuid_color: '#94a3b8',
+                delete_bg: '#7f1d1d', delete_border: '#ef4444', delete_color: '#fca5a5', delete_icon: 'trash',
+            },
+        };
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: advLayout, pageId: 'settings', settingsCategory: 'accounts' })})`);
+        const accCheck = await cdp.eval(`(() => {
+            const host = document.querySelector('.panel.settings .accounts');
+            const card = host.querySelector('.account');
+            const cs = getComputedStyle(host);
+            return {
+                uuidHidden: getComputedStyle(card.querySelector('.account-uuid-text')).display === 'none',
+                badgeHidden: getComputedStyle(card.querySelector('.account-provider-badge')).display === 'none',
+                avatarSize: cs.getPropertyValue('--cc-acc-avatar-size').trim(),
+                cardBg: cs.getPropertyValue('--cc-acc-card-bg').trim(),
+                nameColor: getComputedStyle(card.querySelector('.account-name')).color,
+                hasDelSvg: Boolean(card.querySelector('.account-delete .cc-svg-ico svg')),
+                hasActiveBd: card.getAttribute('data-cc-abd') === '1',
+                hasHoverBg: card.getAttribute('data-cc-hbg') === '1',
+            };
+        })()`);
+        assert(accCheck.uuidHidden && accCheck.badgeHidden, `account toggles failed: ${JSON.stringify(accCheck)}`);
+        assert(accCheck.avatarSize === '42px' && accCheck.cardBg === '#111827' && accCheck.nameColor === 'rgb(253, 224, 71)', `account card vars failed: ${JSON.stringify(accCheck)}`);
+        assert(accCheck.hasDelSvg && accCheck.hasActiveBd && accCheck.hasHoverBg, `account delete icon/states failed: ${JSON.stringify(accCheck)}`);
+        console.log('  OK adv-check: account card full toggles, colors, sizing, delete icon & hover/active');
     } finally {
         cdp.close();
         server.close();

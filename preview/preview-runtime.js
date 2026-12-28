@@ -34,6 +34,7 @@ const SELECTOR_MAPS = {
         login_password_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(2)',
         login_button: '#login-btn',
         login_auth_divider: '#auth-divider',
+        login_microsoft_desc: '#microsoft-auth-desc',
         login_microsoft_section: '#microsoft-auth-section',
         login_forgot_link: '#password-reset-link',
         login_register_link: '#new-user-link',

@@ -203,19 +203,19 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: var(--cc-acc-gap, 12px);
 }
 
 .account {
     display: flex;
     align-items: center;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--cc-acc-card-bg, rgba(0, 0, 0, 0.3));
+    border: 1px solid var(--cc-acc-card-border, rgba(255, 255, 255, 0.1));
     width: 100%;
     max-width: 500px;
-    height: 80px;
+    height: var(--cc-acc-card-height, 80px);
     padding: 0 16px;
-    border-radius: 14px;
+    border-radius: var(--cc-acc-card-radius, 14px);
     cursor: pointer;
     transition: all 0.25s ease;
     position: relative;
@@ -228,9 +228,9 @@
 }
 
 .account-image {
-    width: 50px;
-    height: 50px;
-    border-radius: 10px;
+    width: var(--cc-acc-avatar-size, 50px);
+    height: var(--cc-acc-avatar-size, 50px);
+    border-radius: var(--cc-acc-avatar-radius, 10px);
     flex-shrink: 0;
     pointer-events: none;
 }
@@ -238,7 +238,7 @@
 .account-name {
     margin-left: 14px;
     font: 600 16px/1.3 'Poppins', sans-serif;
-    color: #ffffff;
+    color: var(--cc-acc-name-color, #ffffff);
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
@@ -249,7 +249,7 @@
 .account-uuid {
     margin-left: 14px;
     font: 400 12px/1.3 'Poppins', sans-serif;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--cc-acc-uuid-color, rgba(255, 255, 255, 0.5));
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
@@ -264,21 +264,21 @@
     transform: translateY(-50%);
     width: 40px;
     height: 40px;
-    background: rgba(239, 68, 68, 0.15);
-    border: 1px solid rgba(239, 68, 68, 0.3);
+    background: var(--cc-acc-del-bg, rgba(239, 68, 68, 0.15));
+    border: 1px solid var(--cc-acc-del-border, rgba(239, 68, 68, 0.3));
     border-radius: 10px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     transition: all 0.25s ease;
-    color: #ef4444;
+    color: var(--cc-acc-del-color, #ef4444);
     font-size: 18px;
 }
 
 .account-delete:hover {
     background: rgba(239, 68, 68, 0.25);
-    border-color: #ef4444;
+    border-color: var(--cc-acc-del-color, #ef4444);
     transform: translateY(-50%) scale(1.05);
 }
 
@@ -287,7 +287,7 @@
 }
 
 .active-account {
-    background: rgba(0, 0, 0, 0.3);
+    background: var(--cc-acc-card-bg, rgba(0, 0, 0, 0.3));
     border: 2px solid var(--accent-color, #00bd7a);
     box-shadow: 0 0 25px var(--accent-color-glow, rgba(0, 189, 122, 0.2));
 }
@@ -1024,15 +1024,16 @@ input:checked+.slider:before {
 }
 
 .account-provider-badge.ms {
-    background: rgba(5, 166, 240, 0.18);
-    border: 1px solid rgba(5, 166, 240, 0.4);
-    color: #5cc8ff;
+    background: var(--cc-badge-ms-bg, rgba(5, 166, 240, 0.18));
+    border: 1px solid var(--cc-badge-ms-color, rgba(5, 166, 240, 0.4));
+    color: var(--cc-badge-ms-color, #5cc8ff);
 }
 
-.account-provider-badge.az {
-    background: var(--accent-color-subtle, rgba(0, 189, 122, 0.15));
-    border: 1px solid var(--border-accent, rgba(0, 189, 122, 0.35));
-    color: var(--accent-color, #00bd7a);
+.account-provider-badge.az,
+.account-provider-badge.azuriom {
+    background: var(--cc-badge-az-bg, var(--accent-color-subtle, rgba(0, 189, 122, 0.15)));
+    border: 1px solid var(--cc-badge-az-color, var(--border-accent, rgba(0, 189, 122, 0.35)));
+    color: var(--cc-badge-az-color, var(--accent-color, #00bd7a));
 }
 
 /* Microsoft 3D Skin + Cape Studio */

@@ -146,20 +146,23 @@
 }
 
 .login-input:hover {
-    border-color: rgba(255, 255, 255, 0.2);
-    background: rgba(0, 0, 0, 0.35);
+    border-color: var(--cc-hover-border-color, rgba(255, 255, 255, 0.2));
+    background: var(--cc-hover-bg, rgba(0, 0, 0, 0.35));
+    color: var(--cc-hover-color, #ffffff);
+    box-shadow: var(--cc-hover-shadow, 0 4px 12px rgba(0, 0, 0, 0.15) inset);
 }
 
 .login-input:focus {
-    border-color: var(--accent-color, #00bd7a);
-    background: rgba(0, 0, 0, 0.4);
-    box-shadow:
+    border-color: var(--cc-active-border-color, var(--accent-color, #00bd7a));
+    background: var(--cc-active-bg, rgba(0, 0, 0, 0.4));
+    color: var(--cc-active-color, #ffffff);
+    box-shadow: var(--cc-active-shadow,
         0 0 0 4px var(--accent-color-glow, rgba(0, 189, 122, 0.15)),
-        0 4px 12px rgba(0, 0, 0, 0.15) inset;
+        0 4px 12px rgba(0, 0, 0, 0.15) inset);
 }
 
 .login-input::placeholder {
-    color: rgba(255, 255, 255, 0.3);
+    color: var(--cc-placeholder-color, rgba(255, 255, 255, 0.3));
 }
 
 .login-links {
@@ -348,9 +351,9 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: radial-gradient(circle at 50% 0%,
+    background: var(--cc-card-glow, radial-gradient(circle at 50% 0%,
             var(--accent-color-glow, rgba(0, 189, 122, 0.08)) 0%,
-            transparent 65%);
+            transparent 65%));
     pointer-events: none;
     z-index: -1;
 }
