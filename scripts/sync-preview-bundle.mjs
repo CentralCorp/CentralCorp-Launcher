@@ -59,8 +59,9 @@ const TARGETS = [
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
-const manifest = { files: {} };
-const sourceBuffers = new Map();
+const manifest = { version: '', files: {} };
+const rawBuffers = new Map();
+const hashAcc = crypto.createHash('sha256');
 for (const [srcRel, dstRel] of FILES_TO_COPY) {
     const srcPath = path.join(launcherRoot, srcRel);
     if (!fs.existsSync(srcPath)) {
@@ -68,8 +69,34 @@ for (const [srcRel, dstRel] of FILES_TO_COPY) {
         process.exit(1);
     }
     const buf = fs.readFileSync(srcPath);
-    sourceBuffers.set(dstRel, buf);
-    manifest.files[dstRel] = sha256(buf);
+    rawBuffers.set(dstRel, buf);
+    const fh = sha256(buf);
+    manifest.files[dstRel] = fh;
+    hashAcc.update(`${dstRel}:${fh}\n`);
+}
+const bundleVer = hashAcc.digest('hex').slice(0, 12);
+manifest.version = bundleVer;
+
+const sourceBuffers = new Map();
+for (const [dstRel, rawBuf] of rawBuffers.entries()) {
+    let outBuf = rawBuf;
+    if (dstRel === 'index.html') {
+        const html = rawBuf.toString('utf8')
+            .replace(/href="(assets\/css\/[^"?]+\.css)"/g, `href="$1?v=${bundleVer}"`)
+            .replace(/src="(preview-runtime\.js)"/g, `src="$1?v=${bundleVer}"`);
+        outBuf = Buffer.from(html, 'utf8');
+    } else if (dstRel === 'preview-runtime.js') {
+        const js = rawBuf.toString('utf8')
+            .replace(/from '\.\/assets\/js\/utils\/ui-layout\.js'/g, `from './assets/js/utils/ui-layout.js?v=${bundleVer}'`)
+            .replace(/fetch\('\.\/panels\/(home|login|settings)\.html'\)/g, `fetch('./panels/$1.html?v=${bundleVer}')`)
+            .replace(/fetch\(`\.\/assets\/translations\/\$\{fileLang\}\.json`\)/g, `fetch(\`./assets/translations/\${fileLang}.json?v=${bundleVer}\`)`);
+        outBuf = Buffer.from(js, 'utf8');
+    } else if (dstRel === 'assets/css/launcher.css') {
+        const css = rawBuf.toString('utf8')
+            .replace(/@import "([^"?]+\.css)";/g, `@import "$1?v=${bundleVer}";`);
+        outBuf = Buffer.from(css, 'utf8');
+    }
+    sourceBuffers.set(dstRel, outBuf);
 }
 const manifestBuf = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 

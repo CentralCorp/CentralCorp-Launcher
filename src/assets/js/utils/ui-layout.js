@@ -520,8 +520,19 @@ function applySystemElementStyles(target, item, theme) {
             target.style.setProperty('--cc-slider-label-color', style.color);
             target.style.setProperty('--cc-slider-fill-bg', style.color);
         }
-        if (style.border_color) target.style.setProperty('--cc-slider-border-color', style.border_color);
-        if (Number(style.border_width) > 0) target.style.setProperty('--cc-slider-border-width', `${clamp(style.border_width, 0, 12)}px`);
+        if (style.border_color) {
+            target.style.setProperty('--cc-slider-border-color', style.border_color);
+            if (!(Number(style.border_width) > 0)) {
+                target.style.setProperty('--cc-slider-track-border-w', '1px');
+                target.style.setProperty('--cc-slider-track-h', '8px');
+            }
+        }
+        if (Number(style.border_width) > 0) {
+            const bw = clamp(style.border_width, 0, 12);
+            target.style.setProperty('--cc-slider-border-width', `${bw}px`);
+            target.style.setProperty('--cc-slider-track-border-w', `${Math.min(bw, 4)}px`);
+            target.style.setProperty('--cc-slider-track-h', `${Math.max(8, bw * 2 + 4)}px`);
+        }
         if (style.radius !== null && style.radius !== undefined) {
             const r = `${clamp(style.radius, 0, 64)}px`;
             target.style.setProperty('--cc-slider-radius', r);

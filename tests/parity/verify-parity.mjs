@@ -551,6 +551,69 @@ async function main() {
             assert(studioReport.hitboxCount >= 8, `Studio rendered too few hitboxes: ${studioReport.hitboxCount}`);
             assert(studioReport.diffs.length === 0, `Studio hitbox vs real iframe mismatch: ${JSON.stringify(studioReport.diffs)}`);
             console.log(`  OK Studio live overlay: ${studioReport.hitboxCount} hitboxes matched (badge="${studioReport.badge}")`);
+
+            // D2: Verify Studio hitbox positions + non-blocking container selection on Settings -> Launch and Login -> Hybrid
+            const clickThroughCheck = await cdp.eval(`(async () => {
+                const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+                const checkAtCenter = (elId) => {
+                    const node = document.querySelector('#cc-canvas-surface .cc-canvas-el[data-el-id="' + elId + '"]');
+                    if (!node) return { ok: false, reason: 'missing' };
+                    node.scrollIntoView({ block: 'center', inline: 'center' });
+                    const r = node.getBoundingClientRect();
+                    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                    const hitId = hit?.closest?.('.cc-canvas-el')?.dataset?.elId || null;
+                    return { ok: hitId === elId, expected: elId, hitId, x: node.style.left, y: node.style.top };
+                };
+                const checkAlign = () => {
+                    const iframe = document.getElementById('cc-preview-iframe');
+                    const surface = document.getElementById('cc-canvas-surface');
+                    const sr = surface.getBoundingClientRect();
+                    const iState = iframe.contentWindow.__ccPreview.measure();
+                    const diffs = [];
+                    document.querySelectorAll('#cc-canvas-surface .cc-canvas-el').forEach((node) => {
+                        const id = node.dataset.elId;
+                        const real = iState.rects[id];
+                        if (!real || !real.visible) { diffs.push({ id, reason: 'ghost-hitbox' }); return; }
+                        const nr = node.getBoundingClientRect();
+                        const ox = ((nr.left - sr.left) / sr.width) * 100;
+                        const oy = ((nr.top - sr.top) / sr.height) * 100;
+                        const ow = (nr.width / sr.width) * 100;
+                        const oh = (nr.height / sr.height) * 100;
+                        const maxD = Math.max(Math.abs(ox - real.x), Math.abs(oy - real.y), Math.abs(ow - real.w), Math.abs(oh - real.h));
+                        if (maxD > 0.25) diffs.push({ id, maxD: Number(maxD.toFixed(3)) });
+                    });
+                    return diffs;
+                };
+
+                // Switch Studio to Settings page -> Launch category
+                const settingsPageBtn = Array.from(document.querySelectorAll('#cc-left-body .cc-page-item')).find((b) => b.textContent.toLowerCase().includes('settings') || b.textContent.toLowerCase().includes('param'));
+                if (settingsPageBtn) settingsPageBtn.click();
+                await wait(500);
+                // Select Launch tab in Studio context bar (i18n fallback renders key "cat_launch")
+                const launchCatBtn = Array.from(document.querySelectorAll('button')).find((b) => /cat_launch|lancement|\blaunch\b/i.test(b.textContent));
+                if (launchCatBtn) launchCatBtn.click();
+                await wait(500);
+                const launchPanelEl = document.querySelector('#cc-canvas-surface .cc-canvas-el[data-el-id="settings_launch_panel"]');
+                if (launchPanelEl) launchPanelEl.classList.add('selected');
+                const launchDiffs = checkAlign();
+                const launchHits = ['settings_launch_close', 'settings_launch_close_all', 'settings_launch_open'].map(checkAtCenter);
+
+                // Switch Studio to Login page (authMode defaults to both)
+                const loginPageBtn = Array.from(document.querySelectorAll('#cc-left-body .cc-page-item')).find((b) => b.textContent.toLowerCase().includes('login') || b.textContent.toLowerCase().includes('connexion'));
+                if (loginPageBtn) loginPageBtn.click();
+                await wait(500);
+                const loginCardEl = document.querySelector('#cc-canvas-surface .cc-canvas-el[data-el-id="login_card"]');
+                if (loginCardEl) loginCardEl.classList.add('selected');
+                const loginDiffs = checkAlign();
+                const loginHits = ['login_username_field', 'login_password_field', 'login_auth_divider', 'login_button', 'login_microsoft_section'].map(checkAtCenter);
+
+                return { launchDiffs, launchHits, loginDiffs, loginHits };
+            })()`);
+            assert(clickThroughCheck.launchDiffs.length === 0, `Launch hitbox mismatch/ghost: ${JSON.stringify(clickThroughCheck.launchDiffs)}`);
+            assert(clickThroughCheck.launchHits.every((h) => h.ok), `Launch buttons blocked by container: ${JSON.stringify(clickThroughCheck.launchHits)}`);
+            assert(clickThroughCheck.loginDiffs.length === 0, `Login hitbox mismatch/ghost: ${JSON.stringify(clickThroughCheck.loginDiffs)}`);
+            assert(clickThroughCheck.loginHits.every((h) => h.ok), `Login fields blocked by container: ${JSON.stringify(clickThroughCheck.loginHits)}`);
+            console.log('  OK Studio click-through & alignment: launch options + login hybrid (even with containers selected!)');
         }
 
         // ---- E. Live Custom Style Application Checks (Zero Dead Style Controls) ----

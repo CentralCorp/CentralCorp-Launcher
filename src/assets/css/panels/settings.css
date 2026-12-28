@@ -368,8 +368,10 @@
     position: absolute;
     width: calc(100% - 20px);
     left: 10px;
-    top: 8px;
-    height: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    height: var(--cc-slider-track-h, 4px);
+    border: var(--cc-slider-track-border-w, 0px) solid var(--cc-slider-border-color, transparent);
     border-radius: var(--cc-slider-radius, 2px);
     background: var(--cc-slider-track-bg, rgba(255, 255, 255, 0.15));
     z-index: 0;
