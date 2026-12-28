@@ -8,7 +8,7 @@ CentralCorp Launcher is a customizable Minecraft launcher designed to work with 
 
 [![Latest release](https://img.shields.io/github/v/release/CentralCorp/CentralCorp-Launcher?label=release)](https://github.com/CentralCorp/CentralCorp-Launcher/releases/latest)
 [![Launcher build](https://github.com/CentralCorp/CentralCorp-Launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/CentralCorp/CentralCorp-Launcher/actions/workflows/ci.yml)
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-3451b2.svg)](LICENSE.md)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-3451b2.svg)](LICENSE.md)
 [![Documentation](https://img.shields.io/badge/docs-centralcorp.github.io-0ea5e9.svg)](https://centralcorp.github.io/)
 
 **[Documentation](https://centralcorp.github.io/)** · **[Panel](https://github.com/CentralCorp/centralpanel-v2)** · **[Installer](https://github.com/CentralCorp/Installer)** · **[Preview](https://centralcorp.github.io/en/preview)**
@@ -105,4 +105,4 @@ The GitHub Actions workflow builds native Tauri v2 installers for Windows (`.msi
 
 ## License
 
-CentralCorp Launcher is distributed under [Creative Commons Attribution-NonCommercial 4.0 International](LICENSE.md). Its source code is available, but the non-commercial restriction means the project should not be described as open source in the standard OSI sense. Preserve attribution, identify changes and review the license before commercial use.
+CentralCorp Launcher is distributed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md) (source-available, non-commercial use only). You may read, modify, and redistribute it for non-commercial purposes while preserving attribution and notices. Using this source code to produce a product or service for sale requires explicit written permission from CentralCorp.

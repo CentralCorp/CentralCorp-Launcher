@@ -17,7 +17,7 @@
         "check:preview": "node scripts/sync-preview-bundle.mjs --check",
         "parity": "node tests/parity/verify-parity.mjs"
     },
-    "license": "CC0",
+    "license": "PolyForm-Noncommercial-1.0.0",
     "devDependencies": {
         "@tauri-apps/cli": "^2.2.0"
     },
