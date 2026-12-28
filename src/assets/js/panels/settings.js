@@ -44,6 +44,7 @@ import {
     uploadPlayerSkin,
     setMicrosoftCape,
     setCloseBehavior,
+    submitPlayerLog,
 } from '../utils/tauri-bridge.js';
 import { appendSafeRichText } from '../utils/ui-layout.js';
 import {
@@ -1221,27 +1222,22 @@ class Settings {
                 sendBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> <span>${escapeHtml(t('logs_sending'))}</span>`;
                 try {
                     const meta = this.meta || (await configUtil.getLauncherMeta?.()) || {};
-                    const base = String(configUtil.getPanelBaseUrl?.() || meta.settings_url || '').replace(/\/+$/, '');
-                    const isAzuriom = String(meta.env || '').toLowerCase() === 'azuriom';
-                    const endpoint = isAzuriom ? `${base}/api/centralcorp/logs` : `${base}/utils/logs`;
-
+                    const resolvedBase = (await configUtil.getPanelBaseUrl?.()) || meta.settings_url || '';
+                    const base = String(resolvedBase).replace(/\/+$/, '');
                     const activeInst = this.activeInstance || null;
-                    const res = await fetch(endpoint, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                        body: JSON.stringify({
-                            content,
-                            source: 'combined',
-                            instance_slug: activeInst?.slug || null,
-                            launcher_version: meta.version || null,
-                            mc_version: activeInst?.game_version || activeInst?.minecraft_version || null,
-                            loader: activeInst?.loader?.type || activeInst?.loader || null,
-                            os: navigator.platform || null,
-                        }),
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || !data.report_id) {
-                        throw new Error(data.message || t('logs_error'));
+                    const payload = {
+                        content,
+                        source: 'combined',
+                        instance_slug: activeInst?.slug || null,
+                        launcher_version: meta.version || null,
+                        mc_version: activeInst?.game_version || activeInst?.minecraft_version || null,
+                        loader: activeInst?.loader?.type || activeInst?.loader || null,
+                        os: navigator.platform || null,
+                    };
+
+                    const data = await submitPlayerLog(payload, base);
+                    if (!data || !data.report_id) {
+                        throw new Error(data?.message || t('logs_error'));
                     }
                     if (reportBox && reportLabel && reportCode) {
                         reportBox.style.display = 'flex';
@@ -1257,7 +1253,8 @@ class Settings {
                         reportBox.style.display = 'flex';
                         reportBox.classList.add('is-error');
                         reportLabel.dataset.ccError = '1';
-                        reportLabel.textContent = err?.message || t('logs_error');
+                        reportLabel.textContent = (typeof err === 'string' ? err : err?.message) || t('logs_error');
+                        reportCode.textContent = '';
                         reportCode.style.display = 'none';
                         if (copyBtn) copyBtn.style.display = 'none';
                     }

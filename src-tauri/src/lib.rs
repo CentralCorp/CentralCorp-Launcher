@@ -100,6 +100,7 @@ pub fn run() {
             commands::open_external_url,
             commands::open_main_window,
             commands::check_app_update,
+            commands::submit_player_log,
             commands::frontend_debug_log,
             commands::toggle_devtools,
         ])

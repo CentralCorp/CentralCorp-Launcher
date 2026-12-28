@@ -1938,6 +1938,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                 item.id === 'login_button' ||
                 item.id === 'settings_capes_section' ||
                 item.id === 'settings_skin_dropzone' ||
+                item.id === 'settings_logs_report_id' ||
                 item.id === 'player_role' ||
                 item.id === 'player_money' ||
                 item.id === 'video_widget' ||

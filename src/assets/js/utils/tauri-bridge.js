@@ -276,3 +276,10 @@ export async function openMainWindow() {
 export async function checkAppUpdate() {
     return invoke('check_app_update');
 }
+
+export async function submitPlayerLog(payload, panel_base_url = null) {
+    return invoke('submit_player_log', {
+        payload,
+        panel_base_url: panel_base_url || null,
+    });
+}

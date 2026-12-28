@@ -1682,6 +1682,56 @@ pub async fn check_app_update(state: State<'_, LauncherState>) -> Result<AppUpda
     ))
 }
 
+#[tauri::command(rename_all = "snake_case")]
+pub async fn submit_player_log(
+    state: State<'_, LauncherState>,
+    payload: Value,
+    panel_base_url: Option<String>,
+) -> Result<Value, String> {
+    let meta = read_launcher_meta()?;
+    let resolved_base = panel_base_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| meta.settings_url.trim())
+        .trim_end_matches('/');
+
+    if resolved_base.is_empty() {
+        return Err("Missing panel/Azuriom URL".to_string());
+    }
+
+    let endpoint = if meta.env.eq_ignore_ascii_case("azuriom") {
+        format!("{resolved_base}/api/centralcorp/logs")
+    } else {
+        format!("{resolved_base}/utils/logs")
+    };
+
+    let resp = state
+        .http()
+        .post(&endpoint)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|e| format!("Network error sending logs: {e}"))?;
+
+    let status = resp.status();
+    let body_text = resp.text().await.unwrap_or_default();
+    let parsed: Value = serde_json::from_str(&body_text).unwrap_or_else(|_| Value::Null);
+
+    if !status.is_success() {
+        let msg = parsed
+            .get("message")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("HTTP {}", status.as_u16()));
+        return Err(msg);
+    }
+
+    Ok(parsed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
