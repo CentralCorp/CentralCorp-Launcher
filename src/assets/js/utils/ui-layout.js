@@ -1372,7 +1372,53 @@ function buildCustomElementNode(item, theme, handlers) {
     node.dataset.ccId = item.id;
 
     const l = item.layout || {};
-    if (l.mode === 'free') {
+    const isLegacyDefaultNavbar = item.id === 'home_navbar'
+        && item.type === 'backdrop'
+        && l.mode === 'free'
+        && Math.abs(Number(l.x ?? 0) - 0) < 0.15
+        && Math.abs(Number(l.y ?? 0) - 3.6) < 0.15
+        && Math.abs(Number(l.w ?? 0) - 5.6) < 0.15
+        && Math.abs(Number(l.h ?? 0) - 96.4) < 0.15;
+
+    if (item.id === 'home_navbar' && item.type === 'backdrop' && (l.mode !== 'free' || isLegacyDefaultNavbar)) {
+        const pos = ['left', 'right', 'top', 'bottom', 'none'].includes(theme.sidebar_position)
+            ? theme.sidebar_position
+            : 'left';
+        if (pos === 'none') return null;
+        const w = clamp(theme.sidebar_width ?? 72, 48, 140);
+        const h = clamp(theme.sidebar_width ?? 72, 48, 92);
+        node.style.position = 'absolute';
+        if (pos === 'left') {
+            node.style.left = '0';
+            node.style.right = 'auto';
+            node.style.top = '26px';
+            node.style.bottom = '0';
+            node.style.width = `${w}px`;
+            node.style.height = 'auto';
+        } else if (pos === 'right') {
+            node.style.right = '0';
+            node.style.left = 'auto';
+            node.style.top = '26px';
+            node.style.bottom = '0';
+            node.style.width = `${w}px`;
+            node.style.height = 'auto';
+        } else if (pos === 'top') {
+            node.style.left = '0';
+            node.style.right = '0';
+            node.style.top = '26px';
+            node.style.bottom = 'auto';
+            node.style.width = 'auto';
+            node.style.height = `${h}px`;
+        } else if (pos === 'bottom') {
+            node.style.left = '0';
+            node.style.right = '0';
+            node.style.bottom = '0';
+            node.style.top = 'auto';
+            node.style.width = 'auto';
+            node.style.height = `${h}px`;
+        }
+        node.style.zIndex = String(clamp(l.z || 2, 1, 100));
+    } else if (l.mode === 'free') {
         node.style.position = 'absolute';
         node.style.left = `${clamp(l.x, 0, 97.5)}%`;
         node.style.top = `${clamp(l.y, 0, 97.0)}%`;

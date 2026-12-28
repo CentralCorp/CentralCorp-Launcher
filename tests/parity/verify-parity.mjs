@@ -1140,6 +1140,27 @@ async function main() {
         const pVisRes = await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: pageVisLayout, pageId: 'page_custom_1', editLang: 'fr' })})`);
         assert(pVisRes.rects.__page_header__?.visible && pVisRes.rects.__page_back__?.visible, `custom page visible header rects missing: ${JSON.stringify(pVisRes.rects)}`);
         console.log('  OK reg-check: custom page header & back button measured 1:1');
+
+        // G12: home_navbar stays pixel-exact 72px matching .sidebar at 980x552, 1280x720, and 1920x1080
+        for (const [vw, vh] of [[980, 552], [1280, 720], [1920, 1080]]) {
+            await cdp.setViewport(vw, vh);
+            const navLayout = clone(DEFAULT_LAYOUT);
+            await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: navLayout, pageId: 'home' })})`);
+            const dims = await cdp.eval(`(() => {
+                const nb = document.querySelector('[data-cc-id="home_navbar"]');
+                const sb = document.querySelector('.panel.home .sidebar');
+                const nbR = nb ? nb.getBoundingClientRect() : null;
+                const sbR = sb ? sb.getBoundingClientRect() : null;
+                const kids = Array.from(document.querySelectorAll('.panel.home .sidebar .play-btn, .panel.home .sidebar .instance-selector-btn, .panel.home .sidebar .settings-btn, .panel.home .sidebar .player-role-badge, .panel.home .sidebar .player-money-badge'));
+                const overflow = kids.some((k) => {
+                    const kr = k.getBoundingClientRect();
+                    return kr.width > 0 && nbR && (kr.right > nbR.right + 1 || kr.left < nbR.left - 1);
+                });
+                return { nbW: nbR?.width || 0, sbW: sbR?.width || 0, nbTop: nbR?.top || 0, overflow };
+            })()`);
+            assert(Math.abs(dims.nbW - dims.sbW) <= 1 && dims.nbW >= 70 && dims.nbW <= 74 && Math.abs(dims.nbTop - 26) <= 1 && !dims.overflow, `home_navbar responsive mismatch at ${vw}x${vh}: ${JSON.stringify(dims)}`);
+        }
+        console.log('  OK reg-check: home_navbar stays pixel-exact 72px across 980x552, 1280x720, and 1920x1080');
     } finally {
         cdp.close();
         server.close();
