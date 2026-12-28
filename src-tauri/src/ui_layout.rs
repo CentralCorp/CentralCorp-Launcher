@@ -69,6 +69,10 @@ const ALLOWED_ICONS: &[&str] = &[
     "folder",
     "refresh",
     "save",
+    "tshirt",
+    "minus",
+    "x-circle",
+    "restore",
 ];
 
 const ALLOWED_ICON_MODES: &[&str] = &["default", "icon", "text", "both"];
@@ -91,9 +95,14 @@ const PROTECTED_HOME_IDS: &[(&str, bool)] = &[
 ];
 
 const PROTECTED_LOGIN_IDS: &[(&str, bool)] = &[
+    ("login_card", false),
     ("login_header", true),
+    ("login_info", true),
     ("login_azuriom_form", false),
+    ("login_username_field", false),
+    ("login_password_field", false),
     ("login_button", false),
+    ("login_auth_divider", true),
     ("login_microsoft_section", false),
     ("login_forgot_link", false),
     ("login_register_link", false),
@@ -118,6 +127,9 @@ const PROTECTED_SETTINGS_IDS: &[(&str, bool)] = &[
     ("settings_ram_panel", true),
     ("settings_launch_title", true),
     ("settings_launch_options", true),
+    ("settings_launch_close", true),
+    ("settings_launch_close_all", true),
+    ("settings_launch_open", true),
     ("settings_launch_panel", true),
     ("settings_mods_title", true),
     ("settings_mods_info", true),
@@ -572,6 +584,8 @@ fn sanitize_content(input: Option<&Map<String, Value>>, elem_type: &str) -> Valu
         "icon_mode": icon_mode,
         "tooltip": tooltip,
         "tooltip_i18n": sanitize_i18n_map(input.and_then(|m| m.get("tooltip_i18n")).and_then(|v| v.as_object()), 200),
+        "placeholder": sanitize_plain_text(input.and_then(|m| m.get("placeholder")).and_then(|v| v.as_str()).unwrap_or(""), 120),
+        "placeholder_i18n": sanitize_i18n_map(input.and_then(|m| m.get("placeholder_i18n")).and_then(|v| v.as_object()), 120),
         "scroll": scroll,
         "scroll_speed": scroll_speed,
         "menu_dir": menu_dir,

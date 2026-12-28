@@ -696,8 +696,9 @@ export function updatePlayerWidgets(account, cfg) {
     const sidebarRole = document.querySelector('.player-role');
     const monnaieEl = document.querySelector('.player-monnaie');
 
-    const showRole = Boolean(cfg?.role ?? cfg?.role_display ?? cfg?.show_role);
-    const showMoney = Boolean(cfg?.money ?? cfg?.money_display ?? cfg?.show_points);
+    const hasUiLayout = Boolean(cfg && cfg.ui_layout && typeof cfg.ui_layout === 'object');
+    const showRole = hasUiLayout ? true : Boolean(cfg?.role ?? cfg?.role_display ?? cfg?.show_role);
+    const showMoney = hasUiLayout ? true : Boolean(cfg?.money ?? cfg?.money_display ?? cfg?.show_points);
 
     const roleName = account?.user_info?.role?.name || null;
     if (sidebarRole) {

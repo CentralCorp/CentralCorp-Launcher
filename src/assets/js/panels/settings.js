@@ -379,7 +379,7 @@ class Settings {
         const isMicrosoft = account.meta?.type === 'Microsoft';
         const azSkinApiAllowed = this.config?.skin_api !== false;
 
-        if (skinTabBtn) {
+        if (skinTabBtn && !skinTabBtn.classList.contains('cc-has-custom-content')) {
             skinTabBtn.innerHTML = `<i class="fas fa-tshirt"></i><span>${escapeHtml(isMicrosoft ? t('skin_and_capes') : t('skin'))}</span>`;
         }
 
@@ -919,7 +919,9 @@ class Settings {
     refreshLocalizedTexts() {
         const setHtml = (id, iconCls, label) => {
             const node = document.getElementById(id);
-            if (node) node.innerHTML = `<i class="${iconCls}"></i><span>${escapeHtml(label)}</span>`;
+            if (node && !node.classList.contains('cc-has-custom-content')) {
+                node.innerHTML = `<i class="${iconCls}"></i><span>${escapeHtml(label)}</span>`;
+            }
         };
         setHtml('accounts-tab', 'fas fa-user', t('accounts'));
         setHtml('ram-tab', 'fab fa-java', t('ram_settings'));
@@ -930,7 +932,9 @@ class Settings {
         setHtml('save-tab', 'fas fa-save', t('save'));
 
         const addAccBtn = document.getElementById('add-account-btn');
-        if (addAccBtn) addAccBtn.innerHTML = `<i class="fas fa-plus"></i> <span>${escapeHtml(t('add_account'))}</span>`;
+        if (addAccBtn && !addAccBtn.classList.contains('cc-has-custom-content')) {
+            addAccBtn.innerHTML = `<i class="fas fa-plus"></i> <span>${escapeHtml(t('add_account'))}</span>`;
+        }
         const ramTitle = document.getElementById('ram-title');
         if (ramTitle) ramTitle.textContent = t('ram_settings');
         const ramInfo = document.getElementById('ram-info');

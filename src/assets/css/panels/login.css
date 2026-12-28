@@ -385,8 +385,8 @@
 .auth-divider::after {
     content: '';
     flex: 1;
-    height: 1px;
-    background: rgba(255, 255, 255, 0.12);
+    height: var(--cc-divider-line-h, 1px);
+    background: var(--cc-divider-line-color, rgba(255, 255, 255, 0.12));
 }
 
 .microsoft-auth-section {
@@ -476,8 +476,8 @@
 
 .login-card-main.mode-hybrid .login-header .cc-svg-ico {
     margin-bottom: 6px;
-    width: 40px !important;
-    height: 40px !important;
+    width: var(--cc-login-icon-size, 40px) !important;
+    height: var(--cc-login-icon-size, 40px) !important;
 }
 
 .login-card-main.mode-hybrid .login-title {
@@ -584,8 +584,8 @@
 
     .login-card-main .login-header .cc-svg-ico {
         margin-bottom: 4px;
-        width: 32px !important;
-        height: 32px !important;
+        width: var(--cc-login-icon-size, 32px) !important;
+        height: var(--cc-login-icon-size, 32px) !important;
     }
 
     .login-card-main .login-title {

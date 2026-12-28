@@ -396,11 +396,13 @@
     box-sizing: border-box;
 }
 
-/* Login card stays exact 420x580 glass backdrop when login elements are positioned freely */
-.login-card-main.cc-login-card-detached {
+/* Login card stays exact 420x580 glass backdrop when login elements are positioned freely (unless login_card itself is moved/resized) */
+.login-card-main.cc-login-card-detached:not(.cc-layout-free-el) {
     width: min(420px, calc(100vw - 40px)) !important;
     height: min(580px, calc(100vh - 56px)) !important;
     max-height: none !important;
+}
+.login-card-main.cc-login-card-detached {
     padding: 0 !important;
     overflow: hidden !important;
 }
@@ -418,8 +420,28 @@
     gap: 10px;
     overflow: hidden;
 }
-#azuriom-auth-section.cc-layout-free-el .login-input {
+#azuriom-auth-section.cc-layout-free-el .login-input,
+.login-input-group.cc-layout-free-el .login-input {
     padding: 10px 14px;
+    width: 100%;
+    box-sizing: border-box;
+}
+.login-input-group.cc-layout-free-el {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: visible;
+}
+#auth-divider.cc-layout-free-el {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#info-login.cc-layout-free-el {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }
 #microsoft-auth-section.cc-layout-free-el {
     display: flex;
@@ -441,6 +463,21 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
+}
+.launch-option.cc-layout-free-el .launch-icon-btn {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+}
+.skin-upload-container.cc-layout-free-el .skin-dropzone {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+}
+.memory-slider.cc-layout-free-el {
+    margin: 0;
+    display: flex;
+    align-items: center;
 }
 
 /* Preserve flex/grid slot geometry when user hides a control in UI Studio */

@@ -26,9 +26,14 @@ const SELECTOR_MAPS = {
         advert_banner: '#advert-banner',
     },
     login: {
+        login_card: '.panel.login .login-card-main',
         login_header: '.login-header',
+        login_info: '#info-login',
         login_azuriom_form: '#azuriom-auth-section',
+        login_username_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(1)',
+        login_password_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(2)',
         login_button: '#login-btn',
+        login_auth_divider: '#auth-divider',
         login_microsoft_section: '#microsoft-auth-section',
         login_forgot_link: '#password-reset-link',
         login_register_link: '#new-user-link',
@@ -52,6 +57,9 @@ const SELECTOR_MAPS = {
         settings_ram_panel: { selector: '.panel.settings .tabs-settings-content', index: 1 },
         settings_launch_title: '#launch-title',
         settings_launch_options: '.panel.settings .launch-options-container',
+        settings_launch_close: { selector: '.panel.settings .launch-option', index: 0 },
+        settings_launch_close_all: { selector: '.panel.settings .launch-option', index: 1 },
+        settings_launch_open: { selector: '.panel.settings .launch-option', index: 2 },
         settings_launch_panel: { selector: '.panel.settings .tabs-settings-content', index: 2 },
         settings_mods_title: '#mods-title',
         settings_mods_info: '#mods-info',
@@ -87,6 +95,9 @@ const SETTINGS_CAT_MAP = {
     settings_ram_panel: 'ram',
     settings_launch_title: 'launch',
     settings_launch_options: 'launch',
+    settings_launch_close: 'launch',
+    settings_launch_close_all: 'launch',
+    settings_launch_open: 'launch',
     settings_launch_panel: 'launch',
     settings_mods_title: 'mods',
     settings_mods_info: 'mods',
@@ -713,14 +724,16 @@ function patchElementRect({ id, layout }) {
             host.appendChild(target);
         }
     } else if (pageId === 'login') {
-        const host = document.querySelector('.panel.login .login-content');
-        if (host && target.parentNode !== host && !target.classList.contains('cc-custom-el')) {
-            host.appendChild(target);
+        if (id !== 'login_card') {
+            const host = document.querySelector('.panel.login .login-content');
+            if (host && target.parentNode !== host && !target.classList.contains('cc-custom-el')) {
+                host.appendChild(target);
+            }
+            const cardMain = document.querySelector('.panel.login .login-card-main');
+            if (cardMain) cardMain.classList.add('cc-login-card-detached');
         }
-        const cardMain = document.querySelector('.panel.login .login-card-main');
-        if (cardMain) cardMain.classList.add('cc-login-card-detached');
         const divider = document.getElementById('auth-divider');
-        if (divider && (id === 'login_azuriom_form' || id === 'login_button' || id === 'login_microsoft_section')) {
+        if (divider && (id === 'login_azuriom_form' || id === 'login_username_field' || id === 'login_password_field' || id === 'login_button' || id === 'login_microsoft_section')) {
             divider.style.display = 'none';
         }
     } else if (pageId === 'settings' && id !== 'settings_sidebar' && !target.classList.contains('cc-custom-el')) {

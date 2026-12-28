@@ -332,12 +332,13 @@
     display: block;
     width: 20px;
     height: 20px;
-    background: #ffffff;
-    border: 3px solid var(--accent-color, #00bd7a);
-    border-radius: 50%;
+    background: var(--cc-slider-thumb-bg, #ffffff);
+    border: var(--cc-slider-border-width, 3px) solid var(--cc-slider-border-color, var(--accent-color, #00bd7a));
+    border-radius: var(--cc-slider-thumb-radius, 50%);
     cursor: pointer;
     transition: all 0.2s ease;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--cc-slider-shadow, 0 2px 8px rgba(0, 0, 0, 0.3));
+    box-sizing: border-box;
 }
 
 .slider-touch-left span:hover,
@@ -349,8 +350,11 @@
 .slider-touch-left span:after,
 .slider-touch-right span:after {
     content: attr(value);
-    color: var(--accent-color, #00bd7a);
-    font: 600 11px/1 'Poppins', sans-serif;
+    color: var(--cc-slider-label-color, var(--accent-color, #00bd7a));
+    font-family: var(--cc-slider-font-family, 'Poppins', sans-serif);
+    font-size: var(--cc-slider-font-size, 11px);
+    font-weight: var(--cc-slider-font-weight, 600);
+    line-height: 1;
     white-space: nowrap;
     pointer-events: none;
     position: absolute;
@@ -366,18 +370,21 @@
     left: 10px;
     top: 8px;
     height: 4px;
-    border-radius: 2px;
-    background: rgba(255, 255, 255, 0.15);
+    border-radius: var(--cc-slider-radius, 2px);
+    background: var(--cc-slider-track-bg, rgba(255, 255, 255, 0.15));
     z-index: 0;
     overflow: hidden;
+    backdrop-filter: var(--cc-slider-blur, none);
+    -webkit-backdrop-filter: var(--cc-slider-blur, none);
+    box-shadow: var(--cc-slider-shadow, none);
 }
 
 .slider-line span {
     display: block;
     height: 100%;
     width: 0%;
-    background: linear-gradient(90deg, var(--accent-color, #00bd7a), var(--accent-color-dark, #00a066));
-    border-radius: 2px;
+    background: var(--cc-slider-fill-bg, linear-gradient(90deg, var(--accent-color, #00bd7a), var(--accent-color-dark, #00a066)));
+    border-radius: var(--cc-slider-radius, 2px);
 }
 
 .ram-info {
@@ -566,11 +573,11 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    padding: 0 !important;
-    max-width: 800px !important;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    max-width: 800px;
 }
 
 .launch-options {
@@ -598,13 +605,34 @@
     background: rgba(0, 0, 0, 0.3);
     border: 2px solid rgba(255, 255, 255, 0.12);
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 6px;
     cursor: pointer;
     transition: all 0.25s ease;
     color: rgba(255, 255, 255, 0.6);
     font-size: 36px;
     margin-right: 0;
+    text-align: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 8px;
+}
+
+.launch-option .launch-icon-btn.cc-has-custom-content {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.launch-option .launch-icon-btn span {
+    font-size: inherit;
+    font-family: inherit;
+    font-weight: inherit;
+    color: inherit;
+    max-width: 100%;
+    overflow-wrap: break-word;
 }
 
 .launch-option .launch-icon-btn:hover {
@@ -616,12 +644,12 @@
 }
 
 .checkbox-settings:checked+.launch-icon-btn {
-    background: linear-gradient(135deg, var(--accent-color-subtle, rgba(0, 189, 122, 0.25)) 0%, rgba(0, 189, 122, 0.15) 100%);
-    border: 2px solid var(--accent-color, #00bd7a);
-    color: var(--accent-color, #00bd7a);
-    box-shadow:
+    background: var(--cc-launch-bg, linear-gradient(135deg, var(--accent-color-subtle, rgba(0, 189, 122, 0.25)) 0%, rgba(0, 189, 122, 0.15) 100%));
+    border: var(--cc-launch-border-w, 2px) solid var(--cc-launch-border-color, var(--accent-color, #00bd7a));
+    color: var(--cc-launch-color, var(--accent-color, #00bd7a));
+    box-shadow: var(--cc-launch-shadow,
         0 0 30px var(--accent-color-glow, rgba(0, 189, 122, 0.4)),
-        inset 0 0 20px var(--accent-color-glow, rgba(0, 189, 122, 0.1));
+        inset 0 0 20px var(--accent-color-glow, rgba(0, 189, 122, 0.1)));
     transform: scale(1.02);
 }
 
@@ -629,8 +657,8 @@
     content: '';
     position: absolute;
     inset: -4px;
-    border-radius: 20px;
-    border: 2px solid var(--accent-color, #00bd7a);
+    border-radius: calc(var(--cc-launch-radius, 18px) + 2px);
+    border: 2px solid var(--cc-launch-border-color, var(--accent-color, #00bd7a));
     opacity: 0.4;
     pointer-events: none;
 }

@@ -60,6 +60,10 @@ const SVG_ICONS = {
     folder: { els: [['path', { d: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' }]] },
     refresh: { els: [['polyline', { points: '23 4 23 10 17 10' }], ['polyline', { points: '1 20 1 14 7 14' }], ['path', { d: 'M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15' }]] },
     save: { els: [['path', { d: 'M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z' }], ['polyline', { points: '17 21 17 13 7 13 7 21' }], ['polyline', { points: '7 3 7 8 15 8' }]] },
+    tshirt: { els: [['path', { d: 'M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z' }]] },
+    minus: { els: [['rect', { x: 4, y: 15, width: 16, height: 3, rx: 1.5, fill: 'currentColor', stroke: 'none' }]] },
+    'x-circle': { els: [['circle', { cx: 12, cy: 12, r: 9.5 }], ['line', { x1: 15, y1: 9, x2: 9, y2: 15 }], ['line', { x1: 9, y1: 9, x2: 15, y2: 15 }]] },
+    restore: { els: [['rect', { x: 4, y: 8, width: 12, height: 12, rx: 2 }], ['path', { d: 'M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2' }]] },
 };
 
 const DEFAULT_SYSTEM_ICONS = {
@@ -73,10 +77,13 @@ const DEFAULT_SYSTEM_ICONS = {
     settings_ram_tab: 'terminal',
     settings_launch_tab: 'play',
     settings_mods_tab: 'layers',
-    settings_skin_tab: 'sparkles',
+    settings_skin_tab: 'tshirt',
     settings_lang_tab: 'globe',
     settings_save_tab: 'save',
     settings_add_account_btn: 'user',
+    settings_launch_close: 'minus',
+    settings_launch_close_all: 'x-circle',
+    settings_launch_open: 'restore',
 };
 
 const SHADOW_MAP = {
@@ -101,9 +108,14 @@ const HOME_SELECTOR_MAP = {
 };
 
 const LOGIN_SELECTOR_MAP = {
+    login_card: '.panel.login .login-card-main',
     login_header: '.login-header',
+    login_info: '#info-login',
     login_azuriom_form: '#azuriom-auth-section',
+    login_username_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(1)',
+    login_password_field: '.panel.login .azuriom-auth-section .login-input-group:nth-of-type(2)',
     login_button: '#login-btn',
+    login_auth_divider: '#auth-divider',
     login_microsoft_section: '#microsoft-auth-section',
     login_forgot_link: '#password-reset-link',
     login_register_link: '#new-user-link',
@@ -128,6 +140,9 @@ const SETTINGS_SELECTOR_MAP = {
     settings_ram_panel: { selector: '.panel.settings .tabs-settings-content', index: 1 },
     settings_launch_title: '#launch-title',
     settings_launch_options: '.panel.settings .launch-options-container',
+    settings_launch_close: { selector: '.panel.settings .launch-option', index: 0 },
+    settings_launch_close_all: { selector: '.panel.settings .launch-option', index: 1 },
+    settings_launch_open: { selector: '.panel.settings .launch-option', index: 2 },
     settings_launch_panel: { selector: '.panel.settings .tabs-settings-content', index: 2 },
     settings_mods_title: '#mods-title',
     settings_mods_info: '#mods-info',
@@ -147,7 +162,10 @@ const NON_HIDEABLE_IDS = new Set([
     'instance_selector',
     'play_button',
     'settings_button',
+    'login_card',
     'login_azuriom_form',
+    'login_username_field',
+    'login_password_field',
     'login_button',
     'login_microsoft_section',
     'login_forgot_link',
@@ -397,7 +415,16 @@ function applySafeStyle(node, style = {}, theme = {}, options = false) {
 
     if (!skipBoxChrome) {
         if (style.bg) node.style.background = style.bg;
-        if (style.border_color) node.style.borderColor = style.border_color;
+        if (style.border_color) {
+            node.style.borderColor = style.border_color;
+            if (!(Number(style.border_width) > 0)) {
+                const cs = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
+                if (!cs || parseFloat(cs.borderTopWidth || '0') === 0 || cs.borderTopStyle === 'none') {
+                    node.style.borderWidth = '1px';
+                    node.style.borderStyle = 'solid';
+                }
+            }
+        }
         if (Number(style.border_width) > 0) {
             node.style.borderWidth = `${clamp(style.border_width, 0, 12)}px`;
             node.style.borderStyle = 'solid';
@@ -448,6 +475,242 @@ function applySafeStyle(node, style = {}, theme = {}, options = false) {
         } else {
             node.style.opacity = String(op);
         }
+    }
+}
+
+function applyTextProps(elNode, style = {}) {
+    if (!elNode || !style) return;
+    if (style.color) elNode.style.color = style.color;
+    if (style.font_family && FONT_STACKS[style.font_family]) elNode.style.fontFamily = FONT_STACKS[style.font_family];
+    if (style.font_size !== null && style.font_size !== undefined) elNode.style.fontSize = `${clamp(style.font_size, 10, 72)}px`;
+    if (style.font_weight) elNode.style.fontWeight = String(style.font_weight);
+}
+
+function applySystemElementStyles(target, item, theme) {
+    const style = item.style || {};
+    const id = item.id;
+
+    // Elements whose visible box/chrome belongs to a specific child node
+    if (id === 'settings_launch_close' || id === 'settings_launch_close_all' || id === 'settings_launch_open') {
+        const btn = target.querySelector('.launch-icon-btn');
+        if (btn) {
+            applySafeStyle(btn, style, theme, { isSystem: true });
+            if (style.bg) btn.style.setProperty('--cc-launch-bg', style.bg);
+            if (style.color) btn.style.setProperty('--cc-launch-color', style.color);
+            if (style.border_color) btn.style.setProperty('--cc-launch-border-color', style.border_color);
+            if (Number(style.border_width) > 0) btn.style.setProperty('--cc-launch-border-w', `${clamp(style.border_width, 0, 12)}px`);
+            if (style.radius !== null && style.radius !== undefined) btn.style.setProperty('--cc-launch-radius', `${clamp(style.radius, 0, 64)}px`);
+            if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) {
+                btn.style.setProperty('--cc-launch-shadow', SHADOW_MAP[style.shadow]);
+            }
+        }
+        if (style.opacity !== null && style.opacity !== undefined) {
+            const op = clamp(style.opacity, 0.1, 1);
+            if (op < 1) target.style.opacity = String(op);
+            else target.style.removeProperty('opacity');
+        }
+        const tipEl = target.querySelector('.launch-tooltip');
+        if (tipEl) applyTextProps(tipEl, { font_family: style.font_family });
+        return;
+    }
+
+    if (id === 'settings_ram_slider') {
+        if (style.bg) target.style.setProperty('--cc-slider-track-bg', style.bg);
+        if (style.color) {
+            target.style.setProperty('--cc-slider-label-color', style.color);
+            target.style.setProperty('--cc-slider-fill-bg', style.color);
+        }
+        if (style.border_color) target.style.setProperty('--cc-slider-border-color', style.border_color);
+        if (Number(style.border_width) > 0) target.style.setProperty('--cc-slider-border-width', `${clamp(style.border_width, 0, 12)}px`);
+        if (style.radius !== null && style.radius !== undefined) {
+            const r = `${clamp(style.radius, 0, 64)}px`;
+            target.style.setProperty('--cc-slider-radius', r);
+            target.style.setProperty('--cc-slider-thumb-radius', r);
+        }
+        if (style.font_family && FONT_STACKS[style.font_family]) target.style.setProperty('--cc-slider-font-family', FONT_STACKS[style.font_family]);
+        if (style.font_size !== null && style.font_size !== undefined) target.style.setProperty('--cc-slider-font-size', `${clamp(style.font_size, 10, 48)}px`);
+        if (style.font_weight) target.style.setProperty('--cc-slider-font-weight', String(style.font_weight));
+        if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) {
+            target.style.setProperty('--cc-slider-shadow', SHADOW_MAP[style.shadow]);
+        }
+        if (style.blur !== null && style.blur !== undefined) {
+            const b = clamp(style.blur, 0, 32);
+            const bv = b > 0 ? `blur(${b}px)` : 'none';
+            target.style.setProperty('--cc-slider-blur', bv);
+            target.style.backdropFilter = bv;
+            target.style.webkitBackdropFilter = bv;
+        }
+        if (style.padding !== null && style.padding !== undefined) {
+            target.style.padding = `${clamp(style.padding, 0, 64)}px`;
+        }
+        if (style.opacity !== null && style.opacity !== undefined) {
+            const op = clamp(style.opacity, 0.1, 1);
+            if (op < 1) target.style.opacity = String(op);
+            else target.style.removeProperty('opacity');
+        }
+        return;
+    }
+
+    if (id === 'login_username_field' || id === 'login_password_field') {
+        const labelEl = target.querySelector('label');
+        const inputEl = target.querySelector('.login-input');
+        if (labelEl) applyTextProps(labelEl, style);
+        if (inputEl) applySafeStyle(inputEl, style, theme, { isSystem: true });
+        if (style.opacity !== null && style.opacity !== undefined) {
+            const op = clamp(style.opacity, 0.1, 1);
+            if (op < 1) target.style.opacity = String(op);
+            else target.style.removeProperty('opacity');
+        }
+        return;
+    }
+
+    if (id === 'login_auth_divider') {
+        applySafeStyle(target, style, theme, { isSystem: true });
+        if (style.border_color) target.style.setProperty('--cc-divider-line-color', style.border_color);
+        if (Number(style.border_width) > 0) target.style.setProperty('--cc-divider-line-h', `${clamp(style.border_width, 1, 12)}px`);
+        // Avoid outer box border when user only meant to color the divider lines
+        if (style.border_color && !style.bg) {
+            target.style.borderWidth = '0';
+            target.style.borderStyle = 'none';
+        }
+        const sp = target.querySelector('#auth-divider-text');
+        if (sp) applyTextProps(sp, style);
+        return;
+    }
+
+    if (id === 'login_microsoft_section') {
+        const msBtn = target.querySelector('#microsoft-login-btn');
+        const msDesc = target.querySelector('#microsoft-auth-desc');
+        if (msBtn) applySafeStyle(msBtn, style, theme, { isSystem: true });
+        if (msDesc) applyTextProps(msDesc, style);
+        if (style.opacity !== null && style.opacity !== undefined) {
+            const op = clamp(style.opacity, 0.1, 1);
+            if (op < 1) target.style.opacity = String(op);
+            else target.style.removeProperty('opacity');
+        }
+        return;
+    }
+
+    if (id === 'settings_skin_dropzone') {
+        const dz = target.querySelector('.skin-dropzone');
+        if (dz) applySafeStyle(dz, style, theme, { isSystem: true });
+        target.querySelectorAll('.dropzone-text, .dropzone-subtext, .dropzone-requirements, .dropzone-icon').forEach((n) => {
+            if (n.classList.contains('dropzone-icon')) {
+                if (style.color) n.style.color = style.color;
+            } else {
+                applyTextProps(n, style);
+            }
+        });
+        if (style.opacity !== null && style.opacity !== undefined) {
+            const op = clamp(style.opacity, 0.1, 1);
+            if (op < 1) target.style.opacity = String(op);
+            else target.style.removeProperty('opacity');
+        }
+        return;
+    }
+
+    if (id === 'player_avatar') {
+        const head = target.querySelector('.player-head');
+        if (head) applySafeStyle(head, style, theme, { isSystem: true });
+        if (style.opacity !== null && style.opacity !== undefined) {
+            const op = clamp(style.opacity, 0.1, 1);
+            if (op < 1) target.style.opacity = String(op);
+            else target.style.removeProperty('opacity');
+        }
+        return;
+    }
+
+    if (id === 'instance_selector') {
+        const btn = target.querySelector('#instance-selector-btn');
+        if (btn) applySafeStyle(btn, style, theme, { isSystem: true });
+        if (style.opacity !== null && style.opacity !== undefined) {
+            const op = clamp(style.opacity, 0.1, 1);
+            if (op < 1) target.style.opacity = String(op);
+            else target.style.removeProperty('opacity');
+        }
+        return;
+    }
+
+    if (id === 'maintenance_notice') {
+        const card = target.querySelector('.maintenance-notice-card');
+        const txt = target.querySelector('.maintenance-notice-text');
+        const ico = target.querySelector('.maintenance-notice-icon');
+        if (card) applySafeStyle(card, style, theme, { isSystem: true });
+        if (txt) applyTextProps(txt, style);
+        if (ico && style.color) ico.style.color = style.color;
+        if (style.opacity !== null && style.opacity !== undefined) {
+            const op = clamp(style.opacity, 0.1, 1);
+            if (op < 1) target.style.opacity = String(op);
+            else target.style.removeProperty('opacity');
+        }
+        return;
+    }
+
+    // Default: apply directly on target node
+    applySafeStyle(target, style, theme, {
+        isSystem: true,
+        isTabPanel: id.endsWith('_panel'),
+    });
+
+    // Propagate text / font / card overrides to real inner child nodes that declare explicit CSS font/color
+    if (id === 'login_header') {
+        const titleEl = target.querySelector('#login-title');
+        if (titleEl) applyTextProps(titleEl, style);
+        const iconEl = target.querySelector('#login-header-icon, .cc-svg-ico');
+        if (iconEl) {
+            if (style.color) iconEl.style.color = style.color;
+            if (style.font_size !== null && style.font_size !== undefined) {
+                const sz = `${Math.round(clamp(style.font_size, 14, 72) * 1.4)}px`;
+                iconEl.style.setProperty('--cc-login-icon-size', sz);
+                iconEl.style.fontSize = sz;
+                if (iconEl.classList.contains('cc-svg-ico')) {
+                    iconEl.style.width = sz;
+                    iconEl.style.height = sz;
+                }
+            }
+        }
+    } else if (id === 'login_azuriom_form') {
+        target.querySelectorAll('.login-input-group label').forEach((n) => applyTextProps(n, style));
+        target.querySelectorAll('.login-input').forEach((n) => applyTextProps(n, style));
+    } else if (id === 'settings_lang_selector') {
+        const info = target.querySelector('#lang-info');
+        const sel = target.querySelector('#language-select');
+        if (info) applyTextProps(info, style);
+        if (sel) {
+            applyTextProps(sel, style);
+            if (style.border_color) sel.style.borderColor = style.border_color;
+            if (style.radius !== null && style.radius !== undefined) sel.style.borderRadius = `${clamp(style.radius, 0, 48)}px`;
+        }
+    } else if (id === 'settings_ram_stats') {
+        target.querySelectorAll('#total-ram, #free-ram').forEach((n) => applyTextProps(n, style));
+    } else if (id === 'settings_mods_list') {
+        target.querySelectorAll('.mods-container, .mods-container-name h2, .mod-description').forEach((n) => applyTextProps(n, style));
+    } else if (id === 'settings_accounts_panel') {
+        target.querySelectorAll('.account-name, .account-uuid').forEach((n) => applyTextProps(n, style));
+    } else if (id === 'settings_skin_viewer') {
+        const box = target.querySelector('.skin-2d-fallback-wrap, .skin-3d-canvas, .skin-renderer-settings');
+        if (box) {
+            if (style.bg) box.style.background = style.bg;
+            if (style.border_color) box.style.borderColor = style.border_color;
+            if (Number(style.border_width) > 0) {
+                box.style.borderWidth = `${clamp(style.border_width, 0, 12)}px`;
+                box.style.borderStyle = 'solid';
+            }
+            if (style.radius !== null && style.radius !== undefined) box.style.borderRadius = `${clamp(style.radius, 0, 64)}px`;
+            if (style.shadow && Object.prototype.hasOwnProperty.call(SHADOW_MAP, style.shadow)) box.style.boxShadow = SHADOW_MAP[style.shadow];
+            if (style.blur !== null && style.blur !== undefined) {
+                const bv = clamp(style.blur, 0, 32) > 0 ? `blur(${clamp(style.blur, 0, 32)}px)` : 'none';
+                box.style.backdropFilter = bv;
+                box.style.webkitBackdropFilter = bv;
+            }
+        }
+        target.querySelectorAll('.skin-rotate-hint, .skin-model-btn').forEach((n) => applyTextProps(n, style));
+    } else if (id === 'settings_capes_section') {
+        target.querySelectorAll('#capesSectionTitle, .cape-card-label').forEach((n) => applyTextProps(n, style));
+    } else if (id === 'server_status') {
+        target.querySelectorAll('.server-text .name, .server-text .desc, .etat-text .text').forEach((n) => applyTextProps(n, style));
+    } else if (id === 'news_section') {
+        target.querySelectorAll('.news-block .title, .news-item .title, .bbWrapper, .date').forEach((n) => applyTextProps(n, style));
     }
 }
 
@@ -831,6 +1094,37 @@ function applySystemButtonCustomization(target, item) {
     const hasCustomMode = c.icon_mode && c.icon_mode !== 'default';
     const locText = pickI18nLocal(item.text, item.text_i18n);
     const hasCustomText = Boolean(locText);
+    const locPlaceholder = pickI18nLocal(c.placeholder, c.placeholder_i18n);
+    const locTip = pickI18nLocal(c.tooltip, c.tooltip_i18n);
+
+    if (item.id === 'login_username_field' || item.id === 'login_password_field') {
+        const labelEl = target.querySelector('label');
+        const inputEl = target.querySelector('.login-input');
+        if (labelEl && locText) labelEl.textContent = locText;
+        if (inputEl && locPlaceholder) inputEl.setAttribute('placeholder', locPlaceholder);
+        return;
+    }
+
+    if (item.id === 'settings_launch_close' || item.id === 'settings_launch_close_all' || item.id === 'settings_launch_open') {
+        const tipEl = target.querySelector('.launch-tooltip');
+        if (tipEl && locTip) tipEl.textContent = locTip;
+        if (!hasCustomIcon && !hasCustomMode && !hasCustomText) return;
+        const btn = target.querySelector('.launch-icon-btn');
+        if (!btn) return;
+        const fallback = (tipEl && tipEl.textContent.trim()) || item.label || '';
+        btn.classList.add('cc-has-custom-content');
+        const s = item.style || {};
+        const iconPx = s.font_size ? Math.round(clamp(s.font_size, 12, 64) * 1.4) : 34;
+        const { iconName, iconUrl, showIcon, showText, text } = resolveButtonDisplay(item, fallback);
+        btn.textContent = '';
+        if (showIcon) appendIconNode(btn, iconName, iconUrl, showText ? Math.min(iconPx, 28) : iconPx);
+        if (showText && text) {
+            const sp = document.createElement('span');
+            sp.textContent = text;
+            btn.appendChild(sp);
+        }
+        return;
+    }
 
     if (!hasCustomIcon && !hasCustomMode && !hasCustomText) {
         return;
@@ -868,6 +1162,13 @@ function applySystemButtonCustomization(target, item) {
                 }
             }
         }
+    } else if (item.id === 'login_info') {
+        if (locText && !target.textContent.trim()) {
+            target.textContent = locText;
+        }
+    } else if (item.id === 'login_auth_divider') {
+        const sp = target.querySelector('#auth-divider-text');
+        if (sp && locText) sp.textContent = locText;
     } else if (item.id === 'login_microsoft_section') {
         if (target.style.display === 'none') return;
         const msBtn = target.querySelector('#microsoft-login-btn');
@@ -940,7 +1241,19 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
         ? Array.from(settingsContent.querySelectorAll('.tabs-settings-content'))
         : [];
 
-    items.forEach((item) => {
+    const CONTAINER_PRIORITY = new Set([
+        'login_card',
+        'login_azuriom_form',
+        'settings_sidebar',
+        'settings_launch_options',
+    ]);
+    const orderedItems = [...items].sort((a, b) => {
+        const pa = a && (CONTAINER_PRIORITY.has(a.id) || String(a.id || '').endsWith('_panel')) ? 0 : 1;
+        const pb = b && (CONTAINER_PRIORITY.has(b.id) || String(b.id || '').endsWith('_panel')) ? 0 : 1;
+        return pa - pb;
+    });
+
+    orderedItems.forEach((item) => {
         if (!item || typeof item !== 'object') return;
 
         if (item.type !== 'system') {
@@ -988,6 +1301,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                 item.id === 'maintenance_notice' ||
                 item.id === 'login_cancel_btn' ||
                 item.id === 'login_azuriom_form' ||
+                item.id === 'login_auth_divider' ||
                 item.id === 'login_microsoft_section' ||
                 item.id === 'login_button'
             ) {
@@ -1011,10 +1325,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
         }
 
         applySystemButtonCustomization(target, item);
-        applySafeStyle(target, item.style || {}, theme, {
-            isSystem: true,
-            isTabPanel: item.id.endsWith('_panel'),
-        });
+        applySystemElementStyles(target, item, theme);
 
         const l = item.layout || {};
         if (l.mode === 'free') {
@@ -1059,7 +1370,9 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
             target.style.top = `${clamp(l.y, 0, 97.0)}%`;
             target.style.width = `${clamp(l.w, 2.5, 100)}%`;
             target.style.height = `${clamp(l.h, 3.0, 100)}%`;
-            target.style.zIndex = item.id === 'settings_sidebar' ? String(clamp(l.z || 4, 1, 10)) : String(clamp(l.z || 22, 1, 100));
+            target.style.zIndex = (item.id === 'settings_sidebar' || item.id === 'login_card')
+                ? String(clamp(l.z || 4, 1, 10))
+                : String(clamp(l.z || 22, 1, 100));
         } else {
             if (item.id === 'settings_sidebar') {
                 const floatRail = document.querySelector('.panel.settings .cc-settings-tabs-float');
@@ -1273,19 +1586,26 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
     applyScreen(layout.elements?.home, HOME_SELECTOR_MAP, homeLayers);
     applyScreen(layout.elements?.login, LOGIN_SELECTOR_MAP, loginLayers);
     const loginEls = Array.isArray(layout.elements?.login) ? layout.elements.login : [];
-    const anyLoginFree = loginEls.some((it) => it && it.type === 'system' && it.layout?.mode === 'free');
+    const anyLoginFree = loginEls.some((it) => it && it.type === 'system' && it.id !== 'login_card' && it.layout?.mode === 'free');
     const loginCardMain = document.querySelector('.panel.login .login-card-main');
     if (loginCardMain) {
         loginCardMain.classList.toggle('cc-login-card-detached', anyLoginFree);
     }
     const loginDetached = loginEls.some((it) =>
-        it && (it.id === 'login_azuriom_form' || it.id === 'login_button' || it.id === 'login_microsoft_section')
-        && it.layout?.mode === 'free'
+        it && (
+            it.id === 'login_azuriom_form' ||
+            it.id === 'login_username_field' ||
+            it.id === 'login_password_field' ||
+            it.id === 'login_button' ||
+            it.id === 'login_microsoft_section'
+        ) && it.layout?.mode === 'free'
     );
+    const dividerItem = loginEls.find((it) => it && it.id === 'login_auth_divider');
+    const dividerFree = Boolean(dividerItem && dividerItem.layout?.mode === 'free');
     const authDivider = document.getElementById('auth-divider');
     const rawAuthMode = String(config?.auth_mode || '').toLowerCase();
-    if (authDivider) {
-        authDivider.style.display = (rawAuthMode === 'both' && !loginDetached) ? 'flex' : 'none';
+    if (authDivider && authDivider.dataset.ccUserHidden !== '1') {
+        authDivider.style.display = (rawAuthMode === 'both' && (!loginDetached || dividerFree)) ? 'flex' : 'none';
     }
     applyScreen(layout.elements?.settings, SETTINGS_SELECTOR_MAP, settingsLayers);
     ensureSettingsTabObserver();

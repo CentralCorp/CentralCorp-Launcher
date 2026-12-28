@@ -189,9 +189,14 @@ const DEFAULT_LAYOUT = {
             { id: 'server_status', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
         ],
         login: [
+            { id: 'login_card', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'login_header', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'user', icon_mode: 'both' } },
+            { id: 'login_info', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'login_azuriom_form', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
+            { id: 'login_username_field', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
+            { id: 'login_password_field', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'login_button', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'login', icon_mode: 'text' } },
+            { id: 'login_auth_divider', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'login_microsoft_section', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'microsoft', icon_mode: 'both' } },
             { id: 'login_forgot_link', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'login_register_link', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
@@ -203,7 +208,7 @@ const DEFAULT_LAYOUT = {
             { id: 'settings_ram_tab', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'terminal', icon_mode: 'both' } },
             { id: 'settings_launch_tab', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'play', icon_mode: 'both' } },
             { id: 'settings_mods_tab', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'layers', icon_mode: 'both' } },
-            { id: 'settings_skin_tab', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'sparkles', icon_mode: 'both' } },
+            { id: 'settings_skin_tab', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'tshirt', icon_mode: 'both' } },
             { id: 'settings_lang_tab', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'globe', icon_mode: 'both' } },
             { id: 'settings_save_tab', type: 'system', protected: true, hideable: false, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'save', icon_mode: 'both' } },
             { id: 'settings_add_account_btn', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'user', icon_mode: 'both' } },
@@ -215,6 +220,9 @@ const DEFAULT_LAYOUT = {
             { id: 'settings_ram_panel', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'settings_launch_title', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'settings_launch_options', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
+            { id: 'settings_launch_close', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'minus', icon_mode: 'icon' } },
+            { id: 'settings_launch_close_all', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'x-circle', icon_mode: 'icon' } },
+            { id: 'settings_launch_open', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: { icon: 'restore', icon_mode: 'icon' } },
             { id: 'settings_launch_panel', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'settings_mods_title', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
             { id: 'settings_mods_info', type: 'system', protected: true, hideable: true, visible: true, text: '', layout: { mode: 'default' }, style: {}, content: {} },
@@ -544,6 +552,150 @@ async function main() {
             assert(studioReport.diffs.length === 0, `Studio hitbox vs real iframe mismatch: ${JSON.stringify(studioReport.diffs)}`);
             console.log(`  OK Studio live overlay: ${studioReport.hitboxCount} hitboxes matched (badge="${studioReport.badge}")`);
         }
+
+        // ---- E. Live Custom Style Application Checks (Zero Dead Style Controls) ----
+        await cdp.setViewport(1280, 720);
+        // E1: Skin tab custom icon + RAM slider full styles
+        await cdp.navigate(`${url}/preview/index.html`);
+        const styleLayout = clone(DEFAULT_LAYOUT);
+        const skinTab = styleLayout.elements.settings.find((e) => e.id === 'settings_skin_tab');
+        skinTab.content = { icon: 'crown', icon_mode: 'both' };
+        const ramSlider = styleLayout.elements.settings.find((e) => e.id === 'settings_ram_slider');
+        ramSlider.style = {
+            bg: '#223344', color: '#ff3366', border_color: '#00ccff', border_width: 4,
+            radius: 10, font_family: 'Inter', font_size: 15, font_weight: '700', blur: 8, shadow: 'glow',
+        };
+        const launchBox = styleLayout.elements.settings.find((e) => e.id === 'settings_launch_options');
+        launchBox.style = { bg: '#112233', border_color: '#ffaa00', border_width: 2, radius: 20, padding: 14, shadow: 'soft' };
+        const lClose = styleLayout.elements.settings.find((e) => e.id === 'settings_launch_close');
+        lClose.text = 'Fermer';
+        lClose.content = { icon: 'shield', icon_mode: 'both', tooltip: 'Fermer custom' };
+        lClose.style = { bg: '#331122', color: '#ffcc00', border_color: '#ff0066', border_width: 3, radius: 50 };
+        const dz = styleLayout.elements.settings.find((e) => e.id === 'settings_skin_dropzone');
+        dz.style = { bg: '#123456', border_color: '#00ff99', border_width: 3, radius: 22, color: '#ffaa00' };
+        const langSel = styleLayout.elements.settings.find((e) => e.id === 'settings_lang_selector');
+        langSel.style = { color: '#66ffcc', font_family: 'Inter', font_size: 16 };
+
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: styleLayout, pageId: 'settings', settingsCategory: 'ram' })})`);
+        const ramCheck = await cdp.eval(`(() => {
+            const s = document.querySelector('.panel.settings .memory-slider');
+            const cs = getComputedStyle(s);
+            const after = getComputedStyle(s.querySelector('.slider-touch-left span'), ':after');
+            const skinSvg = document.querySelector('#skin-tab .cc-svg-ico svg');
+            return {
+                hasCustomSkinSvg: Boolean(skinSvg),
+                trackBg: cs.getPropertyValue('--cc-slider-track-bg').trim(),
+                labelColor: after.color,
+                labelFontSize: after.fontSize,
+                labelFontWeight: after.fontWeight,
+                thumbBorderColor: cs.getPropertyValue('--cc-slider-border-color').trim(),
+                radius: cs.getPropertyValue('--cc-slider-radius').trim(),
+                blur: cs.getPropertyValue('--cc-slider-blur').trim(),
+                shadow: cs.getPropertyValue('--cc-slider-shadow').trim(),
+            };
+        })()`);
+        assert(ramCheck.hasCustomSkinSvg, 'skin tab custom SVG icon was not applied');
+        assert(ramCheck.trackBg === '#223344', `RAM slider track bg dead: ${ramCheck.trackBg}`);
+        assert(ramCheck.labelColor === 'rgb(255, 51, 102)', `RAM slider label color dead: ${ramCheck.labelColor}`);
+        assert(ramCheck.labelFontSize === '15px', `RAM slider font_size dead: ${ramCheck.labelFontSize}`);
+        assert(ramCheck.labelFontWeight === '700', `RAM slider font_weight dead: ${ramCheck.labelFontWeight}`);
+        assert(ramCheck.thumbBorderColor === '#00ccff', `RAM slider border_color dead: ${ramCheck.thumbBorderColor}`);
+        assert(ramCheck.radius === '10px', `RAM slider radius dead: ${ramCheck.radius}`);
+        assert(ramCheck.blur === 'blur(8px)', `RAM slider blur dead: ${ramCheck.blur}`);
+        assert(ramCheck.shadow.includes('rgba'), `RAM slider shadow dead: ${ramCheck.shadow}`);
+        console.log('  OK style-check: skin tab icon + RAM slider full style controls');
+
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: styleLayout, pageId: 'settings', settingsCategory: 'launch' })})`);
+        const launchCheck = await cdp.eval(`(() => {
+            const box = getComputedStyle(document.querySelector('.panel.settings .launch-options-container'));
+            const opt0 = document.querySelectorAll('.panel.settings .launch-option')[0];
+            const btn0 = getComputedStyle(opt0.querySelector('.launch-icon-btn'));
+            return {
+                boxBg: box.backgroundColor,
+                boxBorder: box.borderTopColor,
+                btnBg: btn0.backgroundColor,
+                btnColor: btn0.color,
+                btnRadius: btn0.borderTopLeftRadius,
+                btnHasText: opt0.querySelector('.launch-icon-btn').textContent.includes('Fermer'),
+                btnHasSvg: Boolean(opt0.querySelector('.launch-icon-btn .cc-svg-ico svg')),
+                tip: opt0.querySelector('.launch-tooltip').textContent,
+            };
+        })()`);
+        assert(launchCheck.boxBg === 'rgb(17, 34, 51)', `launch container bg dead: ${launchCheck.boxBg}`);
+        assert(launchCheck.boxBorder === 'rgb(255, 170, 0)', `launch container border dead: ${launchCheck.boxBorder}`);
+        assert(launchCheck.btnBg === 'rgb(51, 17, 34)', `launch option 0 bg dead: ${launchCheck.btnBg}`);
+        assert(launchCheck.btnColor === 'rgb(255, 204, 0)', `launch option 0 color dead: ${launchCheck.btnColor}`);
+        assert(launchCheck.btnRadius === '50px', `launch option 0 radius dead: ${launchCheck.btnRadius}`);
+        assert(launchCheck.btnHasText && launchCheck.btnHasSvg, 'launch option 0 icon+text mode failed');
+        assert(launchCheck.tip === 'Fermer custom', `launch option 0 tooltip failed: ${launchCheck.tip}`);
+        console.log('  OK style-check: launch options container + individual option full controls');
+
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: styleLayout, pageId: 'settings', settingsCategory: 'skin' })})`);
+        const dzCheck = await cdp.eval(`(() => {
+            const dz = getComputedStyle(document.querySelector('#skinUploadContainer .skin-dropzone'));
+            return { bg: dz.backgroundColor, border: dz.borderTopColor, radius: dz.borderTopLeftRadius };
+        })()`);
+        assert(dzCheck.bg === 'rgb(18, 52, 86)', `skin dropzone bg dead: ${dzCheck.bg}`);
+        assert(dzCheck.border === 'rgb(0, 255, 153)', `skin dropzone border dead: ${dzCheck.border}`);
+        assert(dzCheck.radius === '22px', `skin dropzone radius dead: ${dzCheck.radius}`);
+        console.log('  OK style-check: skin dropzone inner box styles');
+
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: styleLayout, pageId: 'settings', settingsCategory: 'lang' })})`);
+        const langCheck = await cdp.eval(`(() => {
+            const info = getComputedStyle(document.getElementById('lang-info'));
+            const sel = getComputedStyle(document.getElementById('language-select'));
+            return { infoColor: info.color, selSize: sel.fontSize };
+        })()`);
+        assert(langCheck.infoColor === 'rgb(102, 255, 204)', `lang info color dead: ${langCheck.infoColor}`);
+        assert(langCheck.selSize === '16px', `lang select font_size dead: ${langCheck.selSize}`);
+        console.log('  OK style-check: lang selector child propagation');
+
+        // E2: Login card backdrop + granular username/password + auth divider
+        const loginStyleLayout = clone(DEFAULT_LAYOUT);
+        loginStyleLayout.elements.login.find((e) => e.id === 'login_card').style = { bg: '#101828', border_color: '#22d3ee', border_width: 3, radius: 14 };
+        const uf = loginStyleLayout.elements.login.find((e) => e.id === 'login_username_field');
+        uf.text = 'Pseudo RP';
+        uf.content = { placeholder: 'Votre pseudo...' };
+        uf.style = { bg: '#111122', color: '#00ffaa', border_color: '#00ffaa', border_width: 2, radius: 6, font_size: 14 };
+        const pf = loginStyleLayout.elements.login.find((e) => e.id === 'login_password_field');
+        pf.text = 'Code secret';
+        pf.content = { placeholder: '••••••' };
+        pf.style = { bg: '#221111', color: '#ff8899', border_color: '#ff4466', border_width: 2, radius: 20, font_size: 16 };
+        const div = loginStyleLayout.elements.login.find((e) => e.id === 'login_auth_divider');
+        div.text = '—';
+        div.style = { color: '#fbbf24', border_color: '#fbbf24', border_width: 2 };
+
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: loginStyleLayout, pageId: 'login', authMode: 'both' })})`);
+        const loginCheck = await cdp.eval(`(() => {
+            const card = getComputedStyle(document.querySelector('.panel.login .login-card-main'));
+            const uLab = document.getElementById('username-label');
+            const uInp = document.querySelector('.panel.login .Mail');
+            const pLab = document.getElementById('password-label');
+            const pInp = document.querySelector('.panel.login .Password');
+            const dEl = document.getElementById('auth-divider');
+            return {
+                cardBg: card.backgroundColor,
+                cardBorder: card.borderTopColor,
+                uLabText: uLab.textContent,
+                uLabColor: getComputedStyle(uLab).color,
+                uPh: uInp.placeholder,
+                uRadius: getComputedStyle(uInp).borderTopLeftRadius,
+                pLabText: pLab.textContent,
+                pLabColor: getComputedStyle(pLab).color,
+                pPh: pInp.placeholder,
+                pRadius: getComputedStyle(pInp).borderTopLeftRadius,
+                divText: document.getElementById('auth-divider-text').textContent,
+                divLineColor: getComputedStyle(dEl).getPropertyValue('--cc-divider-line-color').trim(),
+            };
+        })()`);
+        assert(loginCheck.cardBg === 'rgb(16, 24, 40)', `login_card bg dead: ${loginCheck.cardBg}`);
+        assert(loginCheck.cardBorder === 'rgb(34, 211, 238)', `login_card border dead: ${loginCheck.cardBorder}`);
+        assert(loginCheck.uLabText === 'Pseudo RP' && loginCheck.uPh === 'Votre pseudo...', 'username label/placeholder failed');
+        assert(loginCheck.uLabColor === 'rgb(0, 255, 170)' && loginCheck.uRadius === '6px', 'username style failed');
+        assert(loginCheck.pLabText === 'Code secret' && loginCheck.pPh === '••••••', 'password label/placeholder failed');
+        assert(loginCheck.pLabColor === 'rgb(255, 136, 153)' && loginCheck.pRadius === '20px', 'password style failed');
+        assert(loginCheck.divText === '—' && loginCheck.divLineColor === '#fbbf24', 'auth divider customization failed');
+        console.log('  OK style-check: login_card + separate username/password + auth divider');
     } finally {
         cdp.close();
         server.close();
