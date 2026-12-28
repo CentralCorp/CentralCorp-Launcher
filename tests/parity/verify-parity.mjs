@@ -1070,6 +1070,76 @@ async function main() {
         })()`);
         assert(ddCheck.itemTxt === 'Site Web' && ddCheck.expAfterOpen === 'true' && ddCheck.expAfterEsc === 'false', `dropdown i18n/aria check failed: ${JSON.stringify(ddCheck)}`);
         console.log('  OK reg-check: dropdown label_i18n & Escape aria-expanded reset verified');
+
+        // G9: Settings language icon defaults to white on dark background
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: clone(DEFAULT_LAYOUT), pageId: 'settings', settingsCategory: 'lang' })})`);
+        const langIconCheck = await cdp.eval(`(() => {
+            const wrap = document.querySelector('#lang-selector-card .cc-lang-ico-wrap .cc-svg-ico');
+            const svg = wrap ? wrap.querySelector('svg') : null;
+            return {
+                found: Boolean(svg),
+                color: wrap ? getComputedStyle(wrap).color : '',
+            };
+        })()`);
+        assert(langIconCheck.found && langIconCheck.color === 'rgb(255, 255, 255)', `lang icon should default to white: ${JSON.stringify(langIconCheck)}`);
+        console.log('  OK reg-check: settings language icon defaults to white');
+
+        // G10: Custom page with hidden header & freely customizable standalone Back button + extended Lucide icon
+        const pageLayout = clone(DEFAULT_LAYOUT);
+        pageLayout.default_language = 'fr';
+        pageLayout.custom_pages = [{
+            id: 'page_custom_1',
+            title: 'Infos',
+            icon: 'swords',
+            order: 0,
+            bg_color: '',
+            bg_image: '',
+            show_header: false,
+            show_title: false,
+            header_layout: { mode: 'default', x: 2, y: 6.4, w: 96, h: 8, z: 10 },
+            header_style: {},
+            back_button: {
+                visible: true,
+                text: 'Retour Accueil',
+                text_i18n: {},
+                icon: 'arrow-big-left',
+                icon_url: '',
+                icon_mode: 'both',
+                tooltip: 'Aller à l\'accueil',
+                tooltip_i18n: {},
+                layout: { mode: 'free', x: 6, y: 8, w: 16, h: 6, z: 30 },
+                style: { bg: '#00bd7a', color: '#ffffff', radius: 10 },
+            },
+            elements: [],
+        }];
+        const pHiddenRes = await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: pageLayout, pageId: 'page_custom_1', editLang: 'fr' })})`);
+        const pageHiddenCheck = await cdp.eval(`(() => {
+            const panel = document.querySelector('.cc-static-page-panel[data-cc-page-id="page_custom_1"]');
+            const header = panel?.querySelector('.cc-static-page-header');
+            const back = panel?.querySelector('.cc-static-page-back');
+            const backSvg = back?.querySelector('.cc-svg-ico svg');
+            return {
+                hasHeader: Boolean(header),
+                hasBack: Boolean(back),
+                backText: back?.querySelector('span:not(.cc-svg-ico)')?.textContent || '',
+                backHasSvg: Boolean(backSvg),
+                backFree: Boolean(back?.classList.contains('cc-layout-free-el')),
+                backTitle: back?.getAttribute('title') || '',
+            };
+        })()`);
+        assert(!pageHiddenCheck.hasHeader && pageHiddenCheck.hasBack && pageHiddenCheck.backText === 'Retour Accueil' && pageHiddenCheck.backHasSvg && pageHiddenCheck.backFree, `custom page hidden header check failed: ${JSON.stringify(pageHiddenCheck)}`);
+        assert(pHiddenRes.rects.__page_back__?.visible && !pHiddenRes.rects.__page_header__, `custom page hidden header rect check failed: ${JSON.stringify(pHiddenRes.rects)}`);
+        fs.writeFileSync(path.join(artifactsDir, 'custom_page_no_header_1280.png'), await cdp.screenshot());
+        console.log('  OK reg-check: custom page header removed & standalone customizable Back button with Lucide icon');
+
+        // G11: Custom page with visible customizable header is measured properly
+        const pageVisLayout = clone(pageLayout);
+        pageVisLayout.custom_pages[0].show_header = true;
+        pageVisLayout.custom_pages[0].show_title = true;
+        pageVisLayout.custom_pages[0].back_button.layout = { mode: 'default', x: 84, y: 6, w: 12, h: 5, z: 20 };
+        const pVisRes = await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: pageVisLayout, pageId: 'page_custom_1', editLang: 'fr' })})`);
+        assert(pVisRes.rects.__page_header__?.visible && pVisRes.rects.__page_back__?.visible, `custom page visible header rects missing: ${JSON.stringify(pVisRes.rects)}`);
+        console.log('  OK reg-check: custom page header & back button measured 1:1');
     } finally {
         cdp.close();
         server.close();

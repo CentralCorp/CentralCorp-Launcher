@@ -5,6 +5,8 @@
  */
 'use strict';
 
+import { LUCIDE_ICONS } from './lucide-icons.js';
+
 const FONT_STACKS = {
     Poppins: "'Poppins', system-ui, sans-serif",
     Inter: "'Inter', system-ui, sans-serif",
@@ -77,7 +79,7 @@ function resolveFontStack(styleOrTheme) {
     return '';
 }
 
-const SVG_ICONS = {
+const CORE_SVG_ICONS = {
     play: { fill: true, els: [['polygon', { points: '6 4 20 12 6 20 6 4' }]] },
     settings: { els: [['circle', { cx: 12, cy: 12, r: 3 }], ['path', { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z' }]] },
     layers: { els: [['polygon', { points: '12 2 2 7 12 12 22 7 12 2' }], ['polyline', { points: '2 17 12 22 22 17' }], ['polyline', { points: '2 12 12 17 22 12' }]] },
@@ -200,6 +202,8 @@ const SVG_ICONS = {
     twitch: { els: [['path', { d: 'M21 2H3v16h5v4l4-4h5l4-4V2z' }], ['line', { x1: 11, y1: 7, x2: 11, y2: 11 }], ['line', { x1: 16, y1: 7, x2: 16, y2: 11 }]] },
     github: { fill: true, els: [['path', { d: 'M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.1 11.1 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.55C20.21 21.39 23.5 17.08 23.5 12 23.5 5.73 18.27.5 12 .5z' }]] },
 };
+
+const SVG_ICONS = { ...LUCIDE_ICONS, ...CORE_SVG_ICONS };
 
 const DEFAULT_SYSTEM_ICONS = {
     instance_selector: 'layers',
@@ -1580,7 +1584,7 @@ function applySystemButtonCustomization(target, item) {
             const iconName = c.icon === 'none' ? '' : (c.icon || DEFAULT_SYSTEM_ICONS.settings_lang_selector || 'globe');
             const iconUrl = safeHttpUrl(c.icon_url || '');
             const iconPx = s.icon_size ? clamp(s.icon_size, 10, 64) : 22;
-            const iconColor = s.icon_color || s.color || '';
+            const iconColor = s.icon_color || s.color || '#ffffff';
             if (iconName || iconUrl) {
                 if (!existingWrap) {
                     existingWrap = document.createElement('span');
@@ -2026,25 +2030,103 @@ function buildCustomPages(customPages, theme, handlers, explicitNav, homeElement
             panel.style.backgroundPosition = 'center';
         }
 
-        const header = document.createElement('div');
-        header.className = 'cc-static-page-header';
-        const title = document.createElement('h2');
-        title.className = 'cc-static-page-title';
-        title.textContent = pickI18nLocal(page.title, page.title_i18n) || 'Page';
-        const backBtn = document.createElement('button');
-        backBtn.type = 'button';
-        backBtn.className = 'cc-static-page-back';
-        const backLabels = { fr: '← Accueil', en: '← Home', es: '← Inicio', de: '← Startseite', ru: '← Главная' };
-        backBtn.textContent = backLabels[currentUiLang.split('-')[0]] || backLabels.en;
-        backBtn.addEventListener('click', () => handlers.openPage('home'));
-        header.appendChild(title);
-        header.appendChild(backBtn);
-        panel.appendChild(header);
+        const showHeader = page.show_header !== false;
+        const showTitle = page.show_title !== false;
+        const headerLayout = page.header_layout && typeof page.header_layout === 'object' ? page.header_layout : {};
+        const headerStyle = page.header_style && typeof page.header_style === 'object' ? page.header_style : {};
+        const backCfg = page.back_button && typeof page.back_button === 'object' ? page.back_button : {};
+        const backVisible = backCfg.visible !== false;
+        const backLayout = backCfg.layout && typeof backCfg.layout === 'object' ? backCfg.layout : {};
+        const backStyle = backCfg.style && typeof backCfg.style === 'object' ? backCfg.style : {};
+        const headerIsFree = headerLayout.mode === 'free';
+        const backIsFree = backLayout.mode === 'free';
+
+        let header = null;
+        if (showHeader) {
+            header = document.createElement('div');
+            header.className = 'cc-static-page-header';
+            header.dataset.ccId = '__page_header__';
+            applySafeStyle(header, headerStyle, theme, false);
+            if (headerIsFree) {
+                header.classList.add('cc-layout-free-el');
+                header.style.left = `${clamp(headerLayout.x ?? 2, 0, 97.5)}%`;
+                header.style.top = `${clamp(headerLayout.y ?? 6.4, 0, 97.0)}%`;
+                header.style.width = `${clamp(headerLayout.w ?? 96, 2.5, 100)}%`;
+                header.style.height = `${clamp(headerLayout.h ?? 8, 3.0, 100)}%`;
+                header.style.zIndex = String(clamp(headerLayout.z ?? 10, 1, 100));
+            }
+            if (showTitle) {
+                const title = document.createElement('h2');
+                title.className = 'cc-static-page-title';
+                title.textContent = pickI18nLocal(page.title, page.title_i18n) || 'Page';
+                applyTextProps(title, headerStyle);
+                header.appendChild(title);
+            } else {
+                const spacer = document.createElement('div');
+                spacer.style.flex = '1';
+                header.appendChild(spacer);
+            }
+        }
+
+        let backBtn = null;
+        if (backVisible) {
+            backBtn = document.createElement('button');
+            backBtn.type = 'button';
+            backBtn.className = 'cc-static-page-back';
+            backBtn.dataset.ccId = '__page_back__';
+            const backLabels = { fr: 'Accueil', en: 'Home', es: 'Inicio', de: 'Startseite', ru: 'Главная' };
+            const defaultBackLabel = backLabels[currentUiLang.split('-')[0]] || backLabels.en;
+            const resolvedIcon = backCfg.icon === undefined ? 'arrow-left' : backCfg.icon;
+            const resolvedMode = backCfg.icon_mode && backCfg.icon_mode !== 'default' ? backCfg.icon_mode : 'both';
+            const virtualBack = {
+                id: '__page_back__',
+                type: 'button',
+                label: defaultBackLabel,
+                text: backCfg.text || '',
+                text_i18n: backCfg.text_i18n || {},
+                layout: backLayout,
+                style: backStyle,
+                content: {
+                    icon: resolvedIcon,
+                    icon_url: backCfg.icon_url || '',
+                    icon_mode: resolvedMode,
+                    tooltip: backCfg.tooltip || '',
+                    tooltip_i18n: backCfg.tooltip_i18n || {},
+                },
+            };
+            applySafeStyle(backBtn, backStyle, theme, false);
+            populateButtonNode(backBtn, virtualBack, defaultBackLabel, false);
+            backBtn.addEventListener('click', () => handlers.openPage('home'));
+            if (backIsFree) {
+                backBtn.classList.add('cc-layout-free-el');
+                backBtn.style.left = `${clamp(backLayout.x ?? 84, 0, 97.5)}%`;
+                backBtn.style.top = `${clamp(backLayout.y ?? 6, 0, 97.0)}%`;
+                backBtn.style.width = `${clamp(backLayout.w ?? 12, 2.5, 100)}%`;
+                backBtn.style.height = `${clamp(backLayout.h ?? 5, 3.0, 100)}%`;
+                backBtn.style.zIndex = String(clamp(backLayout.z ?? 20, 1, 100));
+            }
+        }
+
+        if (header) {
+            if (backBtn && !backIsFree) {
+                header.appendChild(backBtn);
+            }
+            panel.appendChild(header);
+        }
 
         const elements = Array.isArray(page.elements) ? page.elements.filter((i) => i && i.visible !== false) : [];
-        const hasFree = elements.some((i) => i.layout?.mode === 'free');
+        const hasFree = elements.some((i) => i.layout?.mode === 'free') || backIsFree || headerIsFree;
         const body = document.createElement('div');
         body.className = hasFree ? 'cc-static-page-canvas' : 'cc-static-page-flow';
+
+        if (backBtn && (!header || backIsFree)) {
+            if (backIsFree) {
+                panel.appendChild(backBtn);
+            } else {
+                backBtn.style.alignSelf = 'flex-start';
+                body.appendChild(backBtn);
+            }
+        }
 
         elements.forEach((item) => {
             const node = buildCustomElementNode(item, theme, handlers);

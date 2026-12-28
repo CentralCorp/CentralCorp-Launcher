@@ -817,6 +817,11 @@ function patchElementRect({ id, layout }) {
                 }
             }
         }
+    } else if (pageId !== 'home' && pageId !== 'login' && pageId !== 'settings' && id === '__page_back__') {
+        const panel = document.querySelector(`.cc-static-page-panel[data-cc-page-id="${CSS.escape(pageId)}"]`);
+        if (panel && target.parentNode !== panel) {
+            panel.appendChild(target);
+        }
     }
     target.classList.add('cc-layout-free-el');
     target.style.left = `${clampVal(layout.x, 0, 97.5)}%`;

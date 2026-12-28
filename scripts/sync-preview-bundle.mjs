@@ -26,6 +26,7 @@ const FILES_TO_COPY = [
     ['src/panels/login.html', 'panels/login.html'],
     ['src/panels/settings.html', 'panels/settings.html'],
     // Exact Launcher runtime layout renderer
+    ['src/assets/js/utils/lucide-icons.js', 'assets/js/utils/lucide-icons.js'],
     ['src/assets/js/utils/ui-layout.js', 'assets/js/utils/ui-layout.js'],
     // Exact Launcher stylesheets
     ['src/assets/css/font.css', 'assets/css/font.css'],
@@ -90,6 +91,10 @@ for (const [dstRel, rawBuf] of rawBuffers.entries()) {
             .replace(/from '\.\/assets\/js\/utils\/ui-layout\.js'/g, `from './assets/js/utils/ui-layout.js?v=${bundleVer}'`)
             .replace(/fetch\('\.\/panels\/(home|login|settings)\.html'\)/g, `fetch('./panels/$1.html?v=${bundleVer}')`)
             .replace(/fetch\(`\.\/assets\/translations\/\$\{fileLang\}\.json`\)/g, `fetch(\`./assets/translations/\${fileLang}.json?v=${bundleVer}\`)`);
+        outBuf = Buffer.from(js, 'utf8');
+    } else if (dstRel === 'assets/js/utils/ui-layout.js') {
+        const js = rawBuf.toString('utf8')
+            .replace(/from '\.\/lucide-icons\.js'/g, `from './lucide-icons.js?v=${bundleVer}'`);
         outBuf = Buffer.from(js, 'utf8');
     } else if (dstRel === 'assets/css/launcher.css') {
         const css = rawBuf.toString('utf8')
