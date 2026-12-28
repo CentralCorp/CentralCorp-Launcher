@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-launcher:
@@ -16,10 +18,13 @@ jobs:
       matrix:
         include:
           - platform: 'macos-15-intel'
+            target_key: 'macos-universal'
             args: '--target universal-apple-darwin'
           - platform: 'ubuntu-22.04'
+            target_key: 'linux-x64'
             args: ''
           - platform: 'windows-latest'
+            target_key: 'windows-x64'
             args: ''
 
     runs-on: ${{ matrix.platform }}
@@ -94,3 +99,139 @@ jobs:
           releaseDraft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: ${{ matrix.args }}
+
+      - name: Compute Auth-Guard Binary SHA-256 Digest
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        working-directory: CentralCorp/CentralCorp-Launcher
+        run: |
+          mkdir -p dist-hashes
+          VERSION="$(node -p "require('./package.json').version")"
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const crypto = require('crypto');
+            const candidates = [];
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return;
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(full);
+                else candidates.push(full);
+              }
+            }
+            const targetRoot = path.join('src-tauri', 'target');
+            const exeTargets = [
+              path.join(targetRoot, 'release', 'centralcorp-launcher'),
+              path.join(targetRoot, 'release', 'centralcorp-launcher.exe'),
+              path.join(targetRoot, 'universal-apple-darwin', 'release', 'centralcorp-launcher'),
+            ];
+            for (const f of exeTargets) {
+              if (fs.existsSync(f)) candidates.unshift(f);
+            }
+            walk(path.join(targetRoot, 'release', 'bundle'));
+            walk(path.join(targetRoot, 'universal-apple-darwin', 'release', 'bundle'));
+            const interesting = candidates.filter((f, idx, arr) =>
+              arr.indexOf(f) === idx && (
+                /centralcorp-launcher(\.exe)?$/.test(f) ||
+                /\.(AppImage|deb|msi|exe|dmg)$/i.test(f)
+              )
+            );
+            const artifacts = interesting.map((file) => {
+              const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+              return {
+                version: '${VERSION}',
+                platform: '${{ matrix.target_key }}',
+                filename: path.basename(file),
+                binary_hash: hash,
+                sha256: hash,
+                commit_sha: '${{ github.sha }}',
+              };
+            });
+            fs.writeFileSync('dist-hashes/manifest-${{ matrix.target_key }}.json', JSON.stringify({ artifacts }, null, 2));
+            console.log('Recorded', artifacts.length, 'artifact hash(es) for ${{ matrix.target_key }}');
+          "
+
+      - name: Upload Platform Digest Metadata
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-guard-digest-${{ matrix.target_key }}
+          path: CentralCorp/CentralCorp-Launcher/dist-hashes/manifest-${{ matrix.target_key }}.json
+          if-no-files-found: warn
+
+      - name: Attest Build Provenance (Sigstore / GitHub)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/centralcorp-launcher
+            CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/centralcorp-launcher.exe
+            CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.AppImage
+            CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.deb
+            CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.msi
+            CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.exe
+            CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.dmg
+
+  release-manifest:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build-launcher
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Platform Digest Metadata
+        uses: actions/download-artifact@v4
+        with:
+          pattern: auth-guard-digest-*
+          path: digests
+          merge-multiple: true
+
+      - name: Assemble release-manifest.json and SHA256SUMS.txt
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const artifacts = [];
+            for (const f of fs.readdirSync('digests').sort()) {
+              if (!f.endsWith('.json')) continue;
+              const data = JSON.parse(fs.readFileSync(path.join('digests', f), 'utf8'));
+              for (const item of (data.artifacts || [])) artifacts.push(item);
+            }
+            const manifest = {
+              schema: 'cc-ag-manifest-v1',
+              repository: '${{ github.repository }}',
+              version: '${VERSION}',
+              commit_sha: '${{ github.sha }}',
+              source_url: 'https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}',
+              generated_at: new Date().toISOString(),
+              artifacts,
+            };
+            fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+            const sums = artifacts.map(a => a.binary_hash + '  ' + a.platform + '/' + a.filename).join('\n') + '\n';
+            fs.writeFileSync('SHA256SUMS.txt', sums);
+          "
+          cat release-manifest.json
+
+      - name: Attest release-manifest.json Provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release-manifest.json
+
+      - name: Upload Manifest and Checksums to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" release-manifest.json SHA256SUMS.txt --clobber --repo "${{ github.repository }}"
+
+      - name: Sync Manifest to Panel / Plugin Auth-Guard Webhook (Optional)
+        if: env.AUTH_GUARD_MANIFEST_URL != '' && env.AUTH_GUARD_MANIFEST_TOKEN != ''
+        env:
+          AUTH_GUARD_MANIFEST_URL: ${{ secrets.AUTH_GUARD_MANIFEST_URL }}
+          AUTH_GUARD_MANIFEST_TOKEN: ${{ secrets.AUTH_GUARD_MANIFEST_TOKEN }}
+        run: |
+          curl -fsSL -X POST "$AUTH_GUARD_MANIFEST_URL" \
+            -H "Authorization: Bearer $AUTH_GUARD_MANIFEST_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @release-manifest.json
+
