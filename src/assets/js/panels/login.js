@@ -108,27 +108,40 @@ class Login {
             azSection.style.display = 'none';
             divider.style.display = 'none';
             msSection.style.display = 'flex';
-            msDesc.style.display = 'block';
-            msBtn.classList.add('primary-ms');
-            msBtnText.textContent = t('microsoft_login');
+            if (msDesc) msDesc.style.display = 'block';
+            if (msBtn) msBtn.classList.add('primary-ms');
+            if (msBtnText) msBtnText.textContent = t('microsoft_login');
             if (headerIcon) headerIcon.style.display = 'none';
             if (heroMsLogo) heroMsLogo.style.display = 'block';
         } else if (mode === 'both') {
             azSection.style.display = 'flex';
             divider.style.display = 'flex';
             msSection.style.display = 'flex';
-            msDesc.style.display = 'none';
-            msBtn.classList.remove('primary-ms');
-            msBtnText.textContent = t('continue_with_microsoft');
+            if (msDesc) msDesc.style.display = 'none';
+            if (msBtn) msBtn.classList.remove('primary-ms');
+            if (msBtnText) msBtnText.textContent = t('continue_with_microsoft');
             if (headerIcon) headerIcon.style.display = '';
             if (heroMsLogo) heroMsLogo.style.display = 'none';
         } else {
             azSection.style.display = 'flex';
             divider.style.display = 'none';
             msSection.style.display = 'none';
+            if (msDesc) msDesc.style.display = 'none';
             if (headerIcon) headerIcon.style.display = '';
             if (heroMsLogo) heroMsLogo.style.display = 'none';
         }
+        // Keep free-mode reparented login controls strictly scoped to the active auth mode
+        const uGroup = document.getElementById('login-username-group');
+        const pGroup = document.getElementById('login-password-group');
+        const lBtn = document.getElementById('login-btn');
+        [uGroup, pGroup, lBtn].forEach((n) => {
+            if (!n) return;
+            if (mode === 'microsoft') {
+                n.style.display = 'none';
+            } else if (n.dataset.ccUserHidden !== '1') {
+                n.style.removeProperty('display');
+            }
+        });
     }
 
     getElements() {
@@ -162,14 +175,22 @@ class Login {
         elements.cancel2f.addEventListener('click', () => this.resetLoginForm(elements));
         elements.cancelEmail.addEventListener('click', () => this.resetLoginForm(elements));
 
-        // Azuriom 2FA submit
+        // Azuriom 2FA submit (with double-submit guard)
         const submit2fa = async () => {
-            elements.infoLogin2f.textContent = t('connecting');
+            if (elements.loginBtn2f.disabled) return;
             if (!elements.a2finput.value.trim()) {
                 elements.infoLogin2f.textContent = t('enter_2fa_code');
                 return;
             }
-            await this.handleAzuriomLogin(elements, azauth, elements.a2finput.value.trim());
+            elements.loginBtn2f.disabled = true;
+            elements.a2finput.disabled = true;
+            elements.infoLogin2f.textContent = t('connecting');
+            try {
+                await this.handleAzuriomLogin(elements, azauth, elements.a2finput.value.trim());
+            } finally {
+                elements.loginBtn2f.disabled = false;
+                elements.a2finput.disabled = false;
+            }
         };
         elements.loginBtn2f.addEventListener('click', submit2fa);
         elements.a2finput.addEventListener('keydown', (e) => {
@@ -178,6 +199,7 @@ class Login {
 
         // Azuriom credentials submit
         const submitAzuriom = async () => {
+            if (elements.loginBtn.disabled) return;
             this.setFormDisabled(elements, true);
             elements.infoLogin.textContent = t('connecting');
 
@@ -196,6 +218,9 @@ class Login {
             await this.handleAzuriomLogin(elements, azauth);
         };
         elements.loginBtn.addEventListener('click', submitAzuriom);
+        elements.mailInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submitAzuriom();
+        });
         elements.passwordInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') submitAzuriom();
         });
@@ -210,8 +235,12 @@ class Login {
 
     setupExternalLinks(azauth) {
         const base = String(azauth || '').trim().replace(/\/+$/, '');
-        this._newUserUrl = this.config?.register_url || (base ? `${base}/user/register` : '');
-        this._passwordResetUrl = this.config?.password_reset_url || (base ? `${base}/user/password/reset` : '');
+        if (base || !this._newUserUrl) {
+            this._newUserUrl = this.config?.register_url || (base ? `${base}/user/register` : '');
+        }
+        if (base || !this._passwordResetUrl) {
+            this._passwordResetUrl = this.config?.password_reset_url || (base ? `${base}/user/password/reset` : '');
+        }
         const linksWrap = document.getElementById('login-links');
         if (linksWrap) linksWrap.style.display = 'flex';
 
@@ -253,10 +282,15 @@ class Login {
         const loginCardMain = document.querySelector('.login-card-main');
         const a2fCard = document.querySelector('.a2f-card');
         const emailVerifyCard = document.querySelector('.email-verify-card');
+        const loginContent = document.querySelector('.panel.login .login-content');
 
         if (loginCardMain) loginCardMain.style.display = cardType === 'default' ? 'block' : 'none';
         if (a2fCard) a2fCard.style.display = cardType === 'a2f' ? 'block' : 'none';
         if (emailVerifyCard) emailVerifyCard.style.display = cardType === 'email' ? 'block' : 'none';
+        // Hide free-mode reparented main login elements while 2FA / Email cards are active
+        if (loginContent) {
+            loginContent.classList.toggle('cc-subcard-active', cardType !== 'default');
+        }
     }
 
     showEmailVerificationCard() {

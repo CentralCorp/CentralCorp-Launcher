@@ -498,6 +498,15 @@
     justify-content: center;
     margin-bottom: 6px;
 }
+.panel.login .login-content.cc-subcard-active > .cc-layout-free-el {
+    display: none !important;
+}
+.play-btn.cc-play-locked {
+    background: #696969 !important;
+    pointer-events: none !important;
+    box-shadow: none !important;
+    opacity: 0.6 !important;
+}
 
 /* ---------- Per-element hover & selected/active overrides (fallback to --accent-color when unset) ---------- */
 [data-cc-hbg="1"]:hover,

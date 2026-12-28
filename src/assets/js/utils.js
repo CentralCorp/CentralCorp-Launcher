@@ -81,10 +81,11 @@ export function pickI18n(baseValue, i18nMap, lang = activeLang) {
     return baseValue || '';
 }
 
+let translationsGeneration = 0;
+
 export async function initTranslations(langOverride = null, uiLayout = null) {
-    const load = async (requested) => {
+    const load = async (requested, gen) => {
         const rawLang = String(requested || getEffectiveLang(uiLayout ? { ui_layout: uiLayout } : null)).toLowerCase();
-        activeLang = rawLang || 'en';
         const shortLang = rawLang.split('-')[0];
         const fileLang = SUPPORTED_LANGS.includes(shortLang) ? shortLang : 'en';
         let loaded = {};
@@ -117,17 +118,23 @@ export async function initTranslations(langOverride = null, uiLayout = null) {
             }
         }
 
-        translations = loaded;
+        // Drop stale result if a newer initTranslations() call has started
+        if (gen === translationsGeneration) {
+            activeLang = rawLang || 'en';
+            translations = loaded;
+        }
         return translations;
     };
 
     if (langOverride !== null || uiLayout !== null) {
-        translationsPromise = load(langOverride);
+        const gen = ++translationsGeneration;
+        translationsPromise = load(langOverride, gen);
         return translationsPromise;
     }
 
     if (!translationsPromise) {
-        translationsPromise = load(null);
+        const gen = ++translationsGeneration;
+        translationsPromise = load(null, gen);
     }
     return translationsPromise;
 }
@@ -149,7 +156,7 @@ export async function setLauncherLanguage(pref, cfg = null) {
 initTranslations();
 
 function t(key) {
-    return translations[key] || key;
+    return Object.prototype.hasOwnProperty.call(translations, key) ? translations[key] : key;
 }
 
 export function escapeHtml(text) {
@@ -284,8 +291,8 @@ export function applyAccentColor(cfg) {
 
 function changePanel(id) {
     const panel = document.querySelector(`.${id}`);
-    const active = document.querySelector('.panel.active') || document.querySelector('.active');
-    if (active) active.classList.remove('active');
+    document.querySelectorAll('.panel.active, .cc-static-page-panel.active').forEach((n) => n.classList.remove('active'));
+    document.querySelectorAll('.cc-custom-nav-btn.active').forEach((n) => n.classList.remove('active'));
     if (panel) panel.classList.add('active');
     window.dispatchEvent(new CustomEvent('panel-changed', { detail: { panel: id } }));
 }
@@ -777,17 +784,11 @@ export function updatePlayButtonState(account, instance, cfg) {
     if (!playBtn) return;
 
     if (access.locked) {
-        playBtn.style.background = '#696969';
-        playBtn.style.pointerEvents = 'none';
-        playBtn.style.boxShadow = 'none';
-        playBtn.style.opacity = '0.6';
+        playBtn.classList.add('cc-play-locked');
         playBtn.title = access.message;
         playBtn.dataset.locked = access.reason || 'locked';
     } else {
-        playBtn.style.background = '';
-        playBtn.style.pointerEvents = 'auto';
-        playBtn.style.boxShadow = '';
-        playBtn.style.opacity = '1';
+        playBtn.classList.remove('cc-play-locked');
         playBtn.title = instance?.name ? `${t('play')} — ${instance.name}` : t('play');
         delete playBtn.dataset.locked;
     }
@@ -998,16 +999,33 @@ export async function syncOptionalModsForAccount({
                         byAccount[accountId] = {};
                     }
                     if (!hasSavedPrefs) {
-                        // Gentle migration: seed this account's preferences from current disk/manifest state
+                        const otherAccountHasPrefs = Object.entries(byAccount).some(
+                            ([accKey, instMap]) =>
+                                accKey !== accountId &&
+                                instMap &&
+                                typeof instMap[slug] === 'object' &&
+                                Object.keys(instMap[slug]).length > 0
+                        );
                         const initialPrefs = {};
                         for (const mod of mods) {
                             if (mod?.file) {
-                                initialPrefs[mod.file] = Boolean(mod.enabled);
+                                // Only trust disk enabled state if no other account has already toggled mods on this disk
+                                const defaultEnabled = otherAccountHasPrefs
+                                    ? (mod.default_enabled !== undefined ? Boolean(mod.default_enabled) : true)
+                                    : Boolean(mod.enabled);
+                                initialPrefs[mod.file] = defaultEnabled;
                             }
                         }
                         if (Object.keys(initialPrefs).length > 0) {
                             byAccount[accountId][slug] = initialPrefs;
                             prefsChanged = true;
+                            for (const [modFile, desiredEnabled] of Object.entries(initialPrefs)) {
+                                try {
+                                    await toggleOptionalMod(gameRoot, slug, modFile, Boolean(desiredEnabled));
+                                } catch (err) {
+                                    console.warn(`Failed to initialize optional mod state (${modFile}):`, err);
+                                }
+                            }
                         }
                     } else {
                         // Merge any newly added optional mods from the server manifest without overwriting saved choices

@@ -465,18 +465,24 @@ pub fn is_private_or_local_host(host: &str) -> bool {
     if let Ok(ip) = clean.parse::<IpAddr>() {
         return match ip {
             IpAddr::V4(v4) => {
+                let octets = v4.octets();
+                let is_cgnat = octets[0] == 100 && (64..=127).contains(&octets[1]);
                 v4.is_loopback()
                     || v4.is_private()
                     || v4.is_link_local()
                     || v4.is_unspecified()
                     || v4.is_broadcast()
+                    || is_cgnat
             }
             IpAddr::V6(v6) => {
                 if let Some(mapped) = v6.to_ipv4_mapped() {
+                    let octets = mapped.octets();
+                    let is_cgnat = octets[0] == 100 && (64..=127).contains(&octets[1]);
                     mapped.is_loopback()
                         || mapped.is_private()
                         || mapped.is_link_local()
                         || mapped.is_unspecified()
+                        || is_cgnat
                 } else {
                     let seg0 = v6.segments()[0];
                     v6.is_loopback()
@@ -542,15 +548,25 @@ async fn ping_via_mcsrvstat_fallback(
     host: &str,
     port: u16,
 ) -> Option<ServerStatusResponse> {
+    let clean_host = host.trim();
+    if clean_host.is_empty()
+        || clean_host.len() > 255
+        || !clean_host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']'))
+    {
+        return None;
+    }
     let target = if port == 25565 {
-        host.to_string()
+        clean_host.to_string()
     } else {
-        format!("{host}:{port}")
+        format!("{clean_host}:{port}")
     };
-    let api_url = format!("https://api.mcsrvstat.us/3/{target}");
+    let mut api_url = reqwest::Url::parse("https://api.mcsrvstat.us/3/").ok()?;
+    api_url.path_segments_mut().ok()?.push(&target);
 
     let resp = http
-        .get(&api_url)
+        .get(api_url)
         .timeout(Duration::from_secs(4))
         .send()
         .await
@@ -928,8 +944,7 @@ async fn sync_microsoft_account_if_panel(
         .get("banned")
         .and_then(|v| v.as_bool())
         .unwrap_or(false)
-        || body.get("reason").and_then(|v| v.as_str()) == Some("user_banned")
-        || status.as_u16() == 403;
+        || body.get("reason").and_then(|v| v.as_str()) == Some("user_banned");
 
     if is_banned {
         let ban_msg = body
@@ -1119,6 +1134,9 @@ pub async fn set_microsoft_cape(
 }
 
 fn decode_png_base64(input: &str) -> Result<Vec<u8>, String> {
+    const MAX_PNG_BYTES: usize = 2 * 1024 * 1024;
+    const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+
     let trimmed = input.trim();
     if trimmed.is_empty() {
         return Err("Skin PNG base64 string cannot be empty".to_string());
@@ -1127,9 +1145,19 @@ fn decode_png_base64(input: &str) -> Result<Vec<u8>, String> {
         Some((_, b64)) => b64.trim(),
         None => trimmed.trim_start_matches("data:image/png,"),
     };
-    BASE64_STANDARD
+    if payload.len() > ((MAX_PNG_BYTES * 4) / 3 + 16) {
+        return Err("Skin PNG payload exceeds maximum allowed size (2 MB)".to_string());
+    }
+    let bytes = BASE64_STANDARD
         .decode(payload)
-        .map_err(|e| format!("Invalid base64 PNG data: {e}"))
+        .map_err(|e| format!("Invalid base64 PNG data: {e}"))?;
+    if bytes.len() > MAX_PNG_BYTES {
+        return Err("Skin PNG payload exceeds maximum allowed size (2 MB)".to_string());
+    }
+    if bytes.len() < PNG_SIGNATURE.len() || bytes[..8] != PNG_SIGNATURE {
+        return Err("Skin data is not a valid PNG image".to_string());
+    }
+    Ok(bytes)
 }
 
 // ---------------------------------------------------------------------------
@@ -1664,11 +1692,15 @@ mod tests {
 
     #[test]
     fn test_decode_png_base64_raw_and_data_uri() {
-        let raw = BASE64_STANDARD.encode([137_u8, 80, 78, 71]);
-        assert_eq!(decode_png_base64(&raw).unwrap(), vec![137, 80, 78, 71]);
+        let png_bytes = vec![0x89_u8, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00];
+        let raw = BASE64_STANDARD.encode(&png_bytes);
+        assert_eq!(decode_png_base64(&raw).unwrap(), png_bytes);
 
         let uri = format!("data:image/png;base64,{raw}");
-        assert_eq!(decode_png_base64(&uri).unwrap(), vec![137, 80, 78, 71]);
+        assert_eq!(decode_png_base64(&uri).unwrap(), png_bytes);
+
+        let not_png = BASE64_STANDARD.encode([1_u8, 2, 3, 4, 5, 6, 7, 8]);
+        assert!(decode_png_base64(&not_png).is_err());
     }
 
     #[test]

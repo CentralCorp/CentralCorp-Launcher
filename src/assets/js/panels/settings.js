@@ -283,7 +283,9 @@ class Settings {
     async handleSkinFile(file) {
         if (!file) return;
 
-        if (file.type !== 'image/png') {
+        const isPngMime = file.type === 'image/png';
+        const isPngExt = !file.type && /\.png$/i.test(file.name || '');
+        if (!isPngMime && !isPngExt) {
             this.showSkinStatus(t('error_png_required'), true);
             return;
         }
@@ -299,10 +301,10 @@ class Settings {
             }
 
             const dropzone = document.getElementById('skinDropzone');
-            dropzone.classList.add('upload-success');
+            if (dropzone) dropzone.classList.add('upload-success');
             await this.processSkinChange(file);
             setTimeout(() => {
-                dropzone.classList.remove('upload-success');
+                if (dropzone) dropzone.classList.remove('upload-success');
             }, 2000);
         };
         img.onerror = () => {
@@ -373,7 +375,11 @@ class Settings {
 
         if (title) {
             title.dataset.ccPlayerName = account.name || '';
-            title.textContent = `${t('skin_of')} ${account.name}`;
+            const skinTitleEl = this.config?.ui_layout?.elements?.settings?.find((e) => e.id === 'settings_skin_title');
+            const hasCustomTitle = Boolean(skinTitleEl?.text || (skinTitleEl?.text_i18n && Object.keys(skinTitleEl.text_i18n).length));
+            if (!hasCustomTitle) {
+                title.textContent = `${t('skin_of')} ${account.name}`;
+            }
         }
 
         const isMicrosoft = account.meta?.type === 'Microsoft';
@@ -526,8 +532,15 @@ class Settings {
         if (!this.skinViewer3D) return;
         const skinTabBtn = document.getElementById('skin-tab');
         const msWrap = document.getElementById('msSkinViewerWrap');
+        const viewerContainer = document.getElementById('skinViewerContainer') || msWrap?.closest('.skin-renderer-settings');
+        const isUserHidden = Boolean(
+            (msWrap && msWrap.dataset.ccUserHidden === '1') ||
+            (viewerContainer && viewerContainer.dataset.ccUserHidden === '1') ||
+            (msWrap && msWrap.closest('[data-cc-user-hidden="1"]'))
+        );
         const isSkinTabActive = Boolean(
             this._isPanelActive &&
+                !isUserHidden &&
                 skinTabBtn &&
                 skinTabBtn.classList.contains('active-tab-btn') &&
                 msWrap &&
@@ -581,6 +594,16 @@ class Settings {
                     await this.database.update({ uuid: '1234' }, 'accounts-selected');
                     const cancelLogin = document.querySelector('.cancel-login');
                     if (cancelLogin) cancelLogin.style.display = 'none';
+                    const loginContent = document.querySelector('.panel.login .login-content');
+                    if (loginContent) loginContent.classList.remove('cc-subcard-active');
+                    const mailEl = document.querySelector('.mail');
+                    const passEl = document.querySelector('.password');
+                    const a2fEl = document.querySelector('.input-a2f');
+                    const infoEl = document.querySelector('.info-login');
+                    if (mailEl) mailEl.value = '';
+                    if (passEl) passEl.value = '';
+                    if (a2fEl) a2fEl.value = '';
+                    if (infoEl) infoEl.textContent = '';
                     changePanel('login');
                     return;
                 }
@@ -639,11 +662,15 @@ class Settings {
 
         const ramTitle = document.getElementById('ram-title');
         if (ramTitle) {
-            const multiCount = Array.isArray(this.config?.instances) ? this.config.instances.length : 1;
-            ramTitle.textContent =
-                multiCount > 1 && inst?.name
-                    ? `${t('ram_settings')} — ${inst.name}`
-                    : t('ram_settings');
+            const ramTitleEl = this.config?.ui_layout?.elements?.settings?.find((e) => e.id === 'settings_ram_title');
+            const hasCustomTitle = Boolean(ramTitleEl?.text || (ramTitleEl?.text_i18n && Object.keys(ramTitleEl.text_i18n).length));
+            if (!hasCustomTitle) {
+                const multiCount = Array.isArray(this.config?.instances) ? this.config.instances.length : 1;
+                ramTitle.textContent =
+                    multiCount > 1 && inst?.name
+                        ? `${t('ram_settings')} — ${inst.name}`
+                        : t('ram_settings');
+            }
         }
 
         document.getElementById('total-ram').textContent = `${totalMem} ${unit} RAM`;
@@ -712,11 +739,15 @@ class Settings {
 
         const slug = inst?.slug || 'default';
         if (modsTitleElement) {
-            const multiCount = Array.isArray(this.config?.instances) ? this.config.instances.length : 1;
-            modsTitleElement.textContent =
-                multiCount > 1 && inst?.name
-                    ? `${t('optional_mods')} — ${inst.name}`
-                    : t('optional_mods');
+            const modsTitleEl = this.config?.ui_layout?.elements?.settings?.find((e) => e.id === 'settings_mods_title');
+            const hasCustomTitle = Boolean(modsTitleEl?.text || (modsTitleEl?.text_i18n && Object.keys(modsTitleEl.text_i18n).length));
+            if (!hasCustomTitle) {
+                const multiCount = Array.isArray(this.config?.instances) ? this.config.instances.length : 1;
+                modsTitleElement.textContent =
+                    multiCount > 1 && inst?.name
+                        ? `${t('optional_mods')} — ${inst.name}`
+                        : t('optional_mods');
+            }
         }
 
         const gameRoot = resolveGameRoot(this.meta, this.config.dataDirectory);
@@ -901,11 +932,9 @@ class Settings {
 
         document.querySelector('.save-tabs-btn').addEventListener('click', async () => {
             if (this.skinViewer3D) this.skinViewer3D.stop();
-            document.querySelector('.default-tab-btn').click();
+            document.querySelector('.default-tab-btn')?.click();
             showLoadingOverlay();
             try {
-                const acc = await this.getSelectedAccount();
-                window.dispatchEvent(new CustomEvent('account-changed', { detail: { account: acc } }));
                 changePanel('home');
             } finally {
                 hideLoadingOverlay();
@@ -1038,10 +1067,16 @@ class Settings {
             select.appendChild(opt);
         });
 
-        const currentPref = getSavedLanguagePreference();
-        select.value = (currentPref === 'auto' || seen.has(currentPref)) ? currentPref : 'auto';
-        if (select.value !== currentPref && currentPref !== 'auto') {
-            select.value = getEffectiveLang(this.config);
+        const currentPref = String(getSavedLanguagePreference() || 'auto').trim().toLowerCase();
+        const basePref = currentPref.split(/[-_]/)[0];
+        if (currentPref === 'auto' || seen.has(currentPref)) {
+            select.value = currentPref;
+        } else if (basePref && seen.has(basePref)) {
+            select.value = basePref;
+        } else {
+            const eff = String(getEffectiveLang(this.config) || 'auto').toLowerCase();
+            const effBase = eff.split(/[-_]/)[0];
+            select.value = seen.has(eff) ? eff : (seen.has(effBase) ? effBase : 'auto');
         }
 
         select.addEventListener('change', async () => {

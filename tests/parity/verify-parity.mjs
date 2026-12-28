@@ -985,6 +985,91 @@ async function main() {
         const afterHideRole = await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: hideRoleLayout, pageId: 'home' })})`);
         assert(Math.abs(afterHideRole.rects.player_money.px.y - baseHome.rects.player_money.px.y) <= 1, `player_money jumped when player_role hidden: ${baseHome.rects.player_money.px.y} -> ${afterHideRole.rects.player_money.px.y}`);
         console.log('  OK reg-check: hiding player_role keeps player_money locked in place');
+
+        // G5: Free-mode login controls MUST remain hidden in microsoft mode & msDesc hidden in azuriom/both
+        const freeLoginLayout = clone(DEFAULT_LAYOUT);
+        ['login_username_field', 'login_password_field', 'login_button', 'login_microsoft_desc'].forEach((id) => {
+            const el = freeLoginLayout.elements.login.find((x) => x.id === id);
+            if (el) {
+                el.layout = { ...(el.layout || {}), mode: 'free', x: 35, y: 35, w: 30, h: 8, z: 22 };
+            }
+        });
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: freeLoginLayout, pageId: 'login', authMode: 'microsoft' })})`);
+        const msVis = await cdp.eval(`(() => ({
+            user: getComputedStyle(document.getElementById('login-username-group')).display,
+            pass: getComputedStyle(document.getElementById('login-password-group')).display,
+            btn: getComputedStyle(document.getElementById('login-btn')).display,
+            msDesc: getComputedStyle(document.getElementById('microsoft-auth-desc')).display,
+        }))()`);
+        assert(msVis.user === 'none' && msVis.pass === 'none' && msVis.btn === 'none' && msVis.msDesc !== 'none', `free-mode microsoft visibility leak: ${JSON.stringify(msVis)}`);
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: freeLoginLayout, pageId: 'login', authMode: 'azuriom' })})`);
+        const azVis = await cdp.eval(`(() => ({
+            user: getComputedStyle(document.getElementById('login-username-group')).display,
+            msDesc: getComputedStyle(document.getElementById('microsoft-auth-desc')).display,
+        }))()`);
+        assert(azVis.user !== 'none' && azVis.msDesc === 'none', `free-mode azuriom visibility leak: ${JSON.stringify(azVis)}`);
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: freeLoginLayout, pageId: 'login', authMode: 'both' })})`);
+        const bothVis = await cdp.eval(`(() => ({
+            user: getComputedStyle(document.getElementById('login-username-group')).display,
+            msDesc: getComputedStyle(document.getElementById('microsoft-auth-desc')).display,
+        }))()`);
+        assert(bothVis.user !== 'none' && bothVis.msDesc === 'none', `free-mode hybrid visibility leak: ${JSON.stringify(bothVis)}`);
+        console.log('  OK reg-check: free-mode login controls strictly scoped across microsoft/azuriom/both');
+
+        // G6: Free-mode settings_accounts_panel + settings_ram_slider preserve immutable tab index mapping
+        const freeSettingsLayout = clone(DEFAULT_LAYOUT);
+        const freeAccPanel = freeSettingsLayout.elements.settings.find((x) => x.id === 'settings_accounts_panel');
+        const ramSliderFree = freeSettingsLayout.elements.settings.find((x) => x.id === 'settings_ram_slider');
+        freeAccPanel.layout = { ...(freeAccPanel.layout || {}), mode: 'free', x: 18, y: 10, w: 74, h: 75, z: 5 };
+        ramSliderFree.layout = { ...(ramSliderFree.layout || {}), mode: 'free', x: 22, y: 40, w: 50, h: 12, z: 22 };
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: freeSettingsLayout, pageId: 'settings', settingsCategory: 'ram' })})`);
+        const freeTabCheck = await cdp.eval(`(() => {
+            const slider = document.querySelector('.panel.settings .memory-slider');
+            const layer = slider?.closest('.cc-settings-free-layer');
+            return {
+                tabIdx: layer?.dataset?.ccTabIndex || null,
+                layerActive: Boolean(layer?.classList.contains('active')),
+                origPanels: document.querySelectorAll('.panel.settings .tabs-settings-content[data-cc-orig-tab-index]').length,
+            };
+        })()`);
+        assert(freeTabCheck.tabIdx === '1' && freeTabCheck.layerActive && freeTabCheck.origPanels === 6, `free-mode settings tab index mismatch: ${JSON.stringify(freeTabCheck)}`);
+        console.log('  OK reg-check: free-mode settings panel + slider stay synced via immutable data-cc-orig-tab-index');
+
+        // G7: Free-mode settings_sidebar keeps default tabs detached in .cc-settings-tabs-float
+        const sbFreeLayout = clone(DEFAULT_LAYOUT);
+        sbFreeLayout.elements.settings.find((x) => x.id === 'settings_sidebar').layout = { mode: 'free', x: 1, y: 8, w: 14, h: 80, z: 4 };
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: sbFreeLayout, pageId: 'settings', settingsCategory: 'accounts' })})`);
+        const sbCheck = await cdp.eval(`(() => ({
+            floatCount: document.querySelectorAll('.panel.settings .cc-settings-tabs-float > .tab-btn-css').length,
+            insideSidebar: document.querySelectorAll('.panel.settings .tabs-settings-btn > .tab-btn-css').length,
+        }))()`);
+        assert(sbCheck.floatCount >= 5 && sbCheck.insideSidebar === 0, `free-mode settings_sidebar dragged default tabs: ${JSON.stringify(sbCheck)}`);
+        console.log('  OK reg-check: free-mode settings_sidebar keeps default tabs detached');
+
+        // G8: Dropdown label_i18n localization + Escape resets aria-expanded
+        const ddLayout = clone(DEFAULT_LAYOUT);
+        ddLayout.default_language = 'fr';
+        ddLayout.elements.home.push({
+            id: 'dd_test', type: 'dropdown', label: 'Links', protected: false, hideable: true, visible: true, text: 'Menu',
+            layout: { mode: 'free', x: 20, y: 20, w: 12, h: 7, z: 25, order: 99, align: 'center' },
+            style: {},
+            content: {
+                menu_dir: 'down',
+                menu_items: [{ id: 'm1', label: 'Site', label_i18n: { en: 'Website', fr: 'Site Web' }, icon: 'globe', icon_url: '', action_type: 'url', action_target: 'https://example.com' }],
+            },
+        });
+        await cdp.eval(`window.__ccPreview.render(${JSON.stringify({ layout: ddLayout, pageId: 'home', editLang: 'fr' })})`);
+        const ddCheck = await cdp.eval(`(() => {
+            const btn = document.querySelector('[data-cc-id="dd_test"] > button');
+            const itemTxt = document.querySelector('[data-cc-id="dd_test"] .cc-dropdown-item span:not(.cc-svg-ico)')?.textContent;
+            btn?.click();
+            const expAfterOpen = btn?.getAttribute('aria-expanded');
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            const expAfterEsc = btn?.getAttribute('aria-expanded');
+            return { itemTxt, expAfterOpen, expAfterEsc };
+        })()`);
+        assert(ddCheck.itemTxt === 'Site Web' && ddCheck.expAfterOpen === 'true' && ddCheck.expAfterEsc === 'false', `dropdown i18n/aria check failed: ${JSON.stringify(ddCheck)}`);
+        console.log('  OK reg-check: dropdown label_i18n & Escape aria-expanded reset verified');
     } finally {
         cdp.close();
         server.close();

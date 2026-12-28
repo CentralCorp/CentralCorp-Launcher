@@ -434,6 +434,16 @@ fn normalize_instance_entry(
         map.insert(arr_key.to_string(), Value::Array(arr));
     }
 
+    let safe_slug: String = slug
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect();
+    let url_slug = if safe_slug.is_empty() {
+        "default"
+    } else {
+        safe_slug.as_str()
+    };
+
     let has_files_url = map
         .get("files_url")
         .and_then(|v| v.as_str())
@@ -441,9 +451,9 @@ fn normalize_instance_entry(
         .unwrap_or(false);
     if !has_files_url && !base_url.is_empty() {
         let fallback_files = if env == "azuriom" {
-            format!("{base_url}/api/centralcorp/instances/{slug}/files")
+            format!("{base_url}/api/centralcorp/instances/{url_slug}/files")
         } else {
-            format!("{base_url}/utils/instances/{slug}/files")
+            format!("{base_url}/utils/instances/{url_slug}/files")
         };
         map.insert("files_url".to_string(), Value::String(fallback_files));
     }
@@ -455,9 +465,9 @@ fn normalize_instance_entry(
         .unwrap_or(false);
     if !has_mods_url && !base_url.is_empty() {
         let fallback_mods = if env == "azuriom" {
-            format!("{base_url}/api/centralcorp/instances/{slug}/mods")
+            format!("{base_url}/api/centralcorp/instances/{url_slug}/mods")
         } else {
-            format!("{base_url}/utils/instances/{slug}/mods")
+            format!("{base_url}/utils/instances/{url_slug}/mods")
         };
         map.insert("mods_url".to_string(), Value::String(fallback_mods));
     }
@@ -473,11 +483,11 @@ pub fn round_bytes_to_half_gb(bytes: u64) -> f64 {
 
 /// Extracts `(owner, repo)` from a GitHub repository URL (`git+https://github.com/Owner/Repo.git`, etc.).
 pub fn parse_github_owner_repo(repo_url: &str) -> Option<(String, String)> {
-    let cleaned = repo_url
+    let trimmed = repo_url
         .trim()
         .trim_start_matches("git+")
-        .trim_end_matches('/')
-        .trim_end_matches(".git");
+        .trim_end_matches('/');
+    let cleaned = trimmed.strip_suffix(".git").unwrap_or(trimmed);
 
     if let Ok(parsed) = url::Url::parse(cleaned) {
         if parsed
@@ -595,7 +605,7 @@ mod tests {
     #[test]
     fn test_embedded_package_json_parses() {
         let meta = read_launcher_meta().expect("embedded package.json should parse");
-        assert_eq!(meta.version, "5.0.0-preview.14");
+        assert_eq!(meta.version, "5.0.0-preview.15");
         assert!(!meta.settings_url.is_empty());
         assert!(matches!(meta.platform.as_str(), "win32" | "darwin" | "linux"));
     }

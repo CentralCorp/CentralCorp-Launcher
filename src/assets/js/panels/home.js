@@ -42,6 +42,18 @@ import {
     openExternalUrl,
 } from '../utils/tauri-bridge.js';
 
+function safeImgUrl(raw) {
+    if (!raw) return null;
+    const str = String(raw).trim();
+    try {
+        const u = new URL(str);
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+        return u.href;
+    } catch {
+        return null;
+    }
+}
+
 function extractYoutubeId(raw) {
     if (!raw) return '';
     const str = String(raw).trim();
@@ -49,20 +61,23 @@ function extractYoutubeId(raw) {
     try {
         const u = new URL(str);
         if (u.hostname.includes('youtu.be')) {
-            return u.pathname.replace(/^\//, '').split('/')[0];
+            const candidate = u.pathname.replace(/^\//, '').split('/')[0];
+            return /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : '';
         }
         if (u.searchParams.has('v')) {
-            return u.searchParams.get('v');
+            const candidate = u.searchParams.get('v') || '';
+            return /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : '';
         }
         const parts = u.pathname.split('/').filter(Boolean);
         const embedIdx = parts.findIndex((p) => p === 'embed' || p === 'shorts' || p === 'v');
         if (embedIdx !== -1 && parts[embedIdx + 1]) {
-            return parts[embedIdx + 1];
+            const candidate = parts[embedIdx + 1];
+            return /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : '';
         }
     } catch (_) {
         // Fallback regex
     }
-    const match = str.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+    const match = str.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})(?:$|[/?#&])/);
     return match ? match[1] : '';
 }
 
@@ -195,7 +210,7 @@ class Home {
         this.activeInstance = active;
 
         // Update sidebar trigger button icon & tooltip
-        const activeIcon = active?.icon || active?.server_icon || null;
+        const activeIcon = safeImgUrl(active?.icon || active?.server_icon || null);
         if (activeIcon && iconImg && fallbackSvg) {
             iconImg.src = activeIcon;
             iconImg.style.display = 'block';
@@ -266,7 +281,7 @@ class Home {
             const loaderLabel = inst.loader?.enable && inst.loader?.type
                 ? inst.loader.type
                 : 'Vanilla';
-            const cardIcon = inst.icon || inst.server_icon || null;
+            const cardIcon = safeImgUrl(inst.icon || inst.server_icon || null);
             const cleanDesc = inst.description ? stripHtmlToText(inst.description) : '';
 
             const card = document.createElement('div');
@@ -459,10 +474,11 @@ class Home {
     setServerIcon() {
         const serverImg = document.querySelector('.server-img');
         if (!serverImg) return;
-        const iconUrl =
+        const iconUrl = safeImgUrl(
             this.activeInstance?.server_icon ||
             this.activeInstance?.icon ||
-            this.config.server_icon;
+            this.config.server_icon
+        );
         if (iconUrl) {
             serverImg.setAttribute('src', iconUrl);
             serverImg.style.display = '';
@@ -494,6 +510,10 @@ class Home {
 
             this.activeInstance = await getActiveInstance(this.config, this.database);
             let account = await this.getSelectedAccount();
+            if (!account) {
+                changePanel('login');
+                return;
+            }
             const access = evaluateInstanceAccess(account, this.activeInstance, this.config);
             if (access.locked) {
                 updatePlayButtonState(account, this.activeInstance, this.config);
@@ -883,22 +903,26 @@ class Home {
 
     initVideo() {
         const videoContainer = document.querySelector('.ytb');
+        const videoWrapper = document.querySelector('.ytb-container') || videoContainer;
         if (!videoContainer) return;
 
         const homeEls = this.config?.ui_layout?.elements?.home;
         const hasLegacySlot = Array.isArray(homeEls) && homeEls.some((e) => e.id === 'video_widget');
         if (Array.isArray(homeEls) && !hasLegacySlot) {
+            videoWrapper.style.display = 'none';
             videoContainer.style.display = 'none';
             return;
         }
 
         if (!this.config.video_activate || !this.config.video_url) {
+            videoWrapper.style.display = 'none';
             videoContainer.style.display = 'none';
             return;
         }
 
         const youtubeVideoId = extractYoutubeId(this.config.video_url);
         if (!youtubeVideoId) {
+            videoWrapper.style.display = 'none';
             videoContainer.style.display = 'none';
             return;
         }

@@ -939,6 +939,7 @@ fn sanitize_menu_items(incoming: Option<&Vec<Value>>) -> Vec<Value> {
 
         let label_raw = sanitize_plain_text(map.get("label").and_then(|v| v.as_str()).unwrap_or("Lien"), 80);
         let label = if label_raw.is_empty() { "Lien".to_string() } else { label_raw };
+        let label_i18n = sanitize_i18n_map(map.get("label_i18n").and_then(|v| v.as_object()), 80);
         let icon = map
             .get("icon")
             .and_then(|v| v.as_str())
@@ -960,6 +961,7 @@ fn sanitize_menu_items(incoming: Option<&Vec<Value>>) -> Vec<Value> {
         out.push(json!({
             "id": id,
             "label": label,
+            "label_i18n": label_i18n,
             "icon": icon,
             "icon_url": icon_url,
             "action_type": action_type,
@@ -988,13 +990,26 @@ fn sanitize_id(raw: &str) -> String {
 }
 
 fn sanitize_plain_text(raw: &str, max_len: usize) -> String {
-    raw.replace('\0', "")
-        .replace('<', "")
-        .replace('>', "")
-        .trim()
-        .chars()
-        .take(max_len)
-        .collect()
+    let cleaned = raw.replace('\0', "");
+    // Strip HTML tags cleanly (e.g. "<b>bold</b>" -> "bold") without mangling standalone "<" comparisons.
+    let mut out = String::with_capacity(cleaned.len());
+    let chars: Vec<char> = cleaned.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '<' {
+            let next = chars.get(i + 1).copied();
+            let looks_like_tag = matches!(next, Some(c) if c.is_ascii_alphabetic() || c == '/' || c == '!' || c == '?');
+            if looks_like_tag {
+                if let Some(rel_end) = chars[i + 1..].iter().position(|&c| c == '>') {
+                    i += rel_end + 2;
+                    continue;
+                }
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out.trim().chars().take(max_len).collect()
 }
 
 fn sanitize_color(val: Option<&Value>, fallback: &str) -> String {
@@ -1032,7 +1047,7 @@ pub fn sanitize_url(val: Option<&Value>) -> String {
     }
     if trimmed
         .chars()
-        .any(|c| c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '`' | '\\'))
+        .any(|c| c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '`' | '\\' | '(' | ')'))
     {
         return String::new();
     }
@@ -1049,7 +1064,13 @@ fn extract_youtube_id(raw: &str) -> Option<String> {
     let parsed = Url::parse(raw).ok()?;
     let host = parsed.host_str()?.to_ascii_lowercase();
     let candidate = if host == "youtu.be" {
-        parsed.path().trim_start_matches('/').to_string()
+        parsed
+            .path()
+            .trim_start_matches('/')
+            .split('/')
+            .next()
+            .unwrap_or("")
+            .to_string()
     } else if host.contains("youtube.com") || host.contains("youtube-nocookie.com") {
         if let Some(v) = parsed.query_pairs().find(|(k, _)| k == "v").map(|(_, v)| v.to_string()) {
             v
@@ -1234,7 +1255,7 @@ mod tests {
         let items = menu["content"]["menu_items"].as_array().unwrap();
         assert_eq!(items.len(), 2);
         assert_eq!(items[0]["action_target"], "https://example.com");
-        assert_eq!(items[1]["label"], "bBad/b");
+        assert_eq!(items[1]["label"], "Bad");
         assert_eq!(items[1]["icon"], "");
         assert_eq!(items[1]["action_target"], "");
     }
@@ -1300,12 +1321,12 @@ mod tests {
         });
 
         let clean = sanitize_optional(Some(&payload)).expect("valid v3 payload");
-        assert_eq!(clean["theme"]["splash"], "bBienvenue/b");
+        assert_eq!(clean["theme"]["splash"], "Bienvenue");
         assert_eq!(clean["theme"]["splash_author"], "CentralCorp");
 
         let home = clean["elements"]["home"].as_array().unwrap();
         let inst = home.iter().find(|e| e["id"] == "instance_selector").unwrap();
-        assert_eq!(inst["content"]["tooltip"], "bChoisir/b");
+        assert_eq!(inst["content"]["tooltip"], "Choisir");
         assert_eq!(inst["content"]["popover"]["header_text"], "Serveurs");
         assert_eq!(inst["content"]["popover"]["width"], 460);
         assert_eq!(inst["content"]["popover"]["bg"], "");
@@ -1403,12 +1424,13 @@ mod tests {
         assert_eq!(clean["default_language"], "fr-fr");
         let langs = clean["languages"].as_array().unwrap();
         assert!(langs.iter().any(|l| l["code"] == "fr"));
-        assert!(langs.iter().any(|l| l["code"] == "jp" && l["name"] == "b日本語/b"));
+        assert!(langs.iter().any(|l| l["code"] == "jp" && l["name"] == "日本語"));
         assert_eq!(clean["launcher_strings"]["fr"]["play"], "Jouer !");
-        assert_eq!(clean["launcher_strings"]["jp"]["play"], "scriptx/scriptプレイ");
+        assert_eq!(clean["launcher_strings"]["jp"]["play"], "xプレイ");
         assert_eq!(clean["theme"]["bg_image"], "https://cdn.example.com/bg.png");
         assert_eq!(clean["theme"]["splash_i18n"]["en"], "Welcome");
-        assert_eq!(clean["theme"]["splash_author_i18n"]["en"], "bAdmin/b");
+        assert_eq!(clean["theme"]["splash_author_i18n"]["en"], "Admin");
+        assert_eq!(sanitize_plain_text("RAM < 4 GB", 64), "RAM < 4 GB");
 
         let home = clean["elements"]["home"].as_array().unwrap();
         assert!(home.iter().any(|e| e["id"] == "custom_nav_bg" && e["type"] == "backdrop"));

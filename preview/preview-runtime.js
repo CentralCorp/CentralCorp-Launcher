@@ -406,6 +406,7 @@ function hydrateLoginMock(state) {
         azSection.style.display = 'flex';
         divider.style.display = 'none';
         msSection.style.display = 'none';
+        if (msDesc) msDesc.style.display = 'none';
         if (headerIcon) headerIcon.style.display = '';
         if (heroMsLogo) heroMsLogo.style.display = 'none';
     }
@@ -442,10 +443,11 @@ function hydrateSettingsMock(state) {
         accountsHost.textContent = '';
         accountsHost.appendChild(el('div', { className: 'account active-account', id: 'preview-acc-1' }, [
             el('img', { className: 'account-image', src: './assets/images/default/setve.png', alt: 'Riptiaz' }),
-            el('div', { className: 'account-info' }, [
+            el('div', { className: 'account-info-col' }, [
                 el('div', { className: 'account-name', textContent: 'Riptiaz' }),
                 el('div', { className: 'account-uuid' }, [
-                    el('span', { className: 'account-provider-badge azuriom', textContent: t('account_type_azuriom') }),
+                    el('span', { className: 'account-provider-badge az', textContent: t('account_type_azuriom') }),
+                    document.createTextNode(' '),
                     el('span', { className: 'account-uuid-text', textContent: 'bc3f5da2-2869-4c8f-a18e-6b25f7361655' }),
                 ]),
             ]),
@@ -574,7 +576,10 @@ function hydrateSettingsMock(state) {
     const tabBtns = document.querySelectorAll('.panel.settings .tab-btn');
     tabBtns.forEach((b) => b.classList.toggle('active-tab-btn', b.id === `${cat}-tab`));
     const tabPanels = document.querySelectorAll('.panel.settings .tabs-settings-content');
-    tabPanels.forEach((p, idx) => p.classList.toggle('active-tab-content', idx === catIdx));
+    tabPanels.forEach((p, idx) => {
+        if (!p.dataset.ccOrigTabIndex) p.dataset.ccOrigTabIndex = String(idx);
+        p.classList.toggle('active-tab-content', idx === catIdx);
+    });
 }
 
 function measureAndReport() {
@@ -739,6 +744,12 @@ function insertDragPlaceholder(node) {
     node.dataset.ccHasPh = '1';
 }
 
+function clampVal(v, min, max) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return min;
+    return Math.min(max, Math.max(min, n));
+}
+
 function patchElementRect({ id, layout }) {
     if (!id || !layout) return;
     const pageId = currentState.pageId || 'home';
@@ -762,16 +773,31 @@ function patchElementRect({ id, layout }) {
             const cardMain = document.querySelector('.panel.login .login-card-main');
             if (cardMain) cardMain.classList.add('cc-login-card-detached');
         }
-    } else if (pageId === 'settings' && id !== 'settings_sidebar' && !target.classList.contains('cc-custom-el')) {
+    } else if (pageId === 'settings' && !target.classList.contains('cc-custom-el')) {
         const settingsContent = document.querySelector('.panel.settings .settings-content');
         if (settingsContent) {
-            if (id.endsWith('_panel')) {
+            if (id === 'settings_sidebar') {
+                let floatRail = settingsContent.querySelector('.cc-settings-tabs-float');
+                if (!floatRail) {
+                    floatRail = document.createElement('div');
+                    floatRail.className = 'cc-settings-tabs-float';
+                    settingsContent.appendChild(floatRail);
+                }
+                Array.from(target.querySelectorAll(':scope > .tab-btn-css')).forEach((btn) => {
+                    if (!btn.classList.contains('cc-layout-free-el')) {
+                        floatRail.appendChild(btn);
+                    }
+                });
+            } else if (id.endsWith('_panel')) {
                 if (target.parentNode !== settingsContent) settingsContent.appendChild(target);
             } else {
                 const panels = Array.from(settingsContent.querySelectorAll('.tabs-settings-content'));
+                panels.forEach((p, idx) => {
+                    if (!p.dataset.ccOrigTabIndex) p.dataset.ccOrigTabIndex = String(idx);
+                });
                 const tabAncestor = target.closest('.tabs-settings-content');
                 if (tabAncestor) {
-                    const tabIdx = panels.indexOf(tabAncestor);
+                    const tabIdx = Number(tabAncestor.dataset.ccOrigTabIndex ?? -1);
                     if (tabIdx >= 0) {
                         let layer = settingsContent.querySelector(`.cc-settings-free-layer[data-cc-tab-index="${tabIdx}"]`);
                         if (!layer) {
@@ -793,10 +819,15 @@ function patchElementRect({ id, layout }) {
         }
     }
     target.classList.add('cc-layout-free-el');
-    target.style.left = `${layout.x}%`;
-    target.style.top = `${layout.y}%`;
-    target.style.width = `${layout.w}%`;
-    target.style.height = `${layout.h}%`;
+    target.style.left = `${clampVal(layout.x, 0, 97.5)}%`;
+    target.style.top = `${clampVal(layout.y, 0, 97.0)}%`;
+    target.style.width = `${clampVal(layout.w, 2.5, 100)}%`;
+    target.style.height = `${clampVal(layout.h, 3.0, 100)}%`;
+    if (layout.z !== undefined && layout.z !== null) {
+        target.style.zIndex = (id === 'settings_sidebar' || id === 'login_card')
+            ? String(clampVal(layout.z || 4, 1, 10))
+            : String(clampVal(layout.z || 22, 1, 100));
+    }
     scheduleMeasure();
 }
 

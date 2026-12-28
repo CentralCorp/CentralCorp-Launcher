@@ -322,6 +322,7 @@ const originalMounts = new WeakMap();
 let settingsTabObserver = null;
 let accountsObserver = null;
 let lastAccountsPanelItem = null;
+const lazyStyleObservers = new Map();
 
 function rememberOriginalMount(node) {
     if (node && !originalMounts.has(node) && node.parentNode) {
@@ -332,6 +333,12 @@ function rememberOriginalMount(node) {
 function ensureFlowPlaceholder(node) {
     const info = node && originalMounts.get(node);
     if (!info || info.placeholder || !node.parentNode || node.parentNode !== info.parent) return;
+    if (typeof node.closest === 'function') {
+        const panel = node.closest('.panel');
+        if (panel && !panel.classList.contains('active') && getComputedStyle(panel).display === 'none') {
+            return;
+        }
+    }
     const rect = node.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const cs = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
@@ -353,6 +360,23 @@ function ensureFlowPlaceholder(node) {
 function restoreOriginalMount(node) {
     const info = node && originalMounts.get(node);
     if (!info || !info.parent || !info.parent.isConnected) return;
+    if (
+        node.classList?.contains('tab-btn-css') &&
+        info.parent.classList?.contains('tabs-settings-btn') &&
+        info.parent.classList?.contains('cc-layout-free-el')
+    ) {
+        const settingsContent = info.parent.closest('.settings-content');
+        if (settingsContent) {
+            let floatRail = settingsContent.querySelector('.cc-settings-tabs-float');
+            if (!floatRail) {
+                floatRail = document.createElement('div');
+                floatRail.className = 'cc-settings-tabs-float';
+                settingsContent.appendChild(floatRail);
+            }
+            if (node.parentNode !== floatRail) floatRail.appendChild(node);
+            return;
+        }
+    }
     if (info.placeholder) {
         if (info.placeholder.parentNode === info.parent) {
             info.parent.insertBefore(node, info.placeholder);
@@ -369,14 +393,30 @@ function restoreOriginalMount(node) {
     }
 }
 
+function stampSettingsPanelIndices(settingsContent) {
+    if (!settingsContent) return;
+    Array.from(settingsContent.querySelectorAll('.tabs-settings-content')).forEach((panel, idx) => {
+        if (!panel.dataset.ccOrigTabIndex) {
+            panel.dataset.ccOrigTabIndex = String(idx);
+        }
+    });
+}
+
+function getSettingsPanelIndex(settingsContent, panel) {
+    if (!settingsContent || !panel) return -1;
+    stampSettingsPanelIndices(settingsContent);
+    const raw = panel.dataset.ccOrigTabIndex;
+    return raw !== undefined ? Number(raw) : -1;
+}
+
 function syncSettingsFreeLayers() {
     const settingsContent = document.querySelector('.panel.settings .settings-content');
     if (!settingsContent) return;
-    const panels = Array.from(settingsContent.querySelectorAll('.tabs-settings-content'));
+    stampSettingsPanelIndices(settingsContent);
     const layers = Array.from(settingsContent.querySelectorAll('.cc-settings-free-layer'));
     layers.forEach((layer) => {
-        const idx = Number(layer.dataset.ccTabIndex);
-        const panel = panels[idx];
+        const idx = layer.dataset.ccTabIndex;
+        const panel = settingsContent.querySelector(`.tabs-settings-content[data-cc-orig-tab-index="${CSS.escape(String(idx))}"]`);
         layer.classList.toggle('active', Boolean(panel && panel.classList.contains('active-tab-content')));
     });
 }
@@ -384,6 +424,7 @@ function syncSettingsFreeLayers() {
 function ensureSettingsTabObserver() {
     const settingsContent = document.querySelector('.panel.settings .settings-content');
     if (!settingsContent || typeof MutationObserver === 'undefined') return;
+    stampSettingsPanelIndices(settingsContent);
     if (settingsTabObserver) settingsTabObserver.disconnect();
     settingsTabObserver = new MutationObserver(() => syncSettingsFreeLayers());
     settingsContent.querySelectorAll('.tabs-settings-content').forEach((panel) => {
@@ -1054,7 +1095,11 @@ function applySystemElementStyles(target, item, theme) {
     } else if (id === 'settings_ram_stats') {
         target.querySelectorAll('#total-ram, #free-ram').forEach((n) => applyTextProps(n, style));
     } else if (id === 'settings_mods_list') {
-        target.querySelectorAll('.mods-container, .mods-container-name h2, .mod-description').forEach((n) => applyTextProps(n, style));
+        const applyMods = () => {
+            target.querySelectorAll('.mods-container, .mods-container-name h2, .mod-description').forEach((n) => applyTextProps(n, style));
+        };
+        applyMods();
+        ensureLazyStyleObserver(id, target, applyMods);
     } else if (id === 'settings_accounts_panel') {
         const accountsHost = target.querySelector('.accounts');
         if (accountsHost) {
@@ -1084,13 +1129,40 @@ function applySystemElementStyles(target, item, theme) {
             if (n.classList.contains('skin-model-btn')) applyInteractiveStates(n, style);
         });
     } else if (id === 'settings_capes_section') {
-        target.querySelectorAll('#capesSectionTitle, .cape-card-label').forEach((n) => applyTextProps(n, style));
-        target.querySelectorAll('.cape-card').forEach((n) => applyInteractiveStates(n, style));
+        const applyCapes = () => {
+            target.querySelectorAll('#capesSectionTitle, .cape-card-label').forEach((n) => applyTextProps(n, style));
+            target.querySelectorAll('.cape-card').forEach((n) => applyInteractiveStates(n, style));
+        };
+        applyCapes();
+        ensureLazyStyleObserver(id, target, applyCapes);
     } else if (id === 'server_status') {
         target.querySelectorAll('.server-text .name, .server-text .desc, .etat-text .text').forEach((n) => applyTextProps(n, style));
     } else if (id === 'news_section') {
-        target.querySelectorAll('.news-block .title, .news-item .title, .bbWrapper, .date').forEach((n) => applyTextProps(n, style));
+        const applyNews = () => {
+            target.querySelectorAll('.news-block .title, .news-item .title, .bbWrapper, .date').forEach((n) => applyTextProps(n, style));
+        };
+        applyNews();
+        ensureLazyStyleObserver(id, target, applyNews);
     }
+}
+
+function ensureLazyStyleObserver(key, host, callback) {
+    if (!host || typeof MutationObserver === 'undefined') return;
+    const prev = lazyStyleObservers.get(key);
+    if (prev) prev.disconnect();
+    let scheduled = false;
+    const obs = new MutationObserver(() => {
+        if (!host.isConnected || scheduled) return;
+        scheduled = true;
+        const run = () => {
+            scheduled = false;
+            if (host.isConnected) callback();
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+        else setTimeout(run, 0);
+    });
+    obs.observe(host, { childList: true, subtree: true });
+    lazyStyleObservers.set(key, obs);
 }
 
 function hexToRgba(hex, alpha) {
@@ -1178,18 +1250,23 @@ function applyTheme(theme = {}, hasBackdropNavbar = false) {
                 sidebar.style.minWidth = '0';
             }
         } else if (pos === 'left' || pos === 'right') {
+            sidebar.style.removeProperty('border');
             const w = clamp(theme.sidebar_width ?? 72, 48, 140);
             sidebar.style.width = `${w}px`;
             sidebar.style.minWidth = `${w}px`;
             sidebar.style.height = '100%';
             if (theme.sidebar_bg) sidebar.style.background = theme.sidebar_bg;
+            else sidebar.style.removeProperty('background');
         } else if (pos === 'top' || pos === 'bottom') {
+            sidebar.style.removeProperty('border');
             const h = clamp(theme.sidebar_width ?? 72, 48, 92);
             sidebar.style.width = '100%';
             sidebar.style.minWidth = '0';
             sidebar.style.height = `${h}px`;
             if (theme.sidebar_bg) sidebar.style.background = theme.sidebar_bg;
+            else sidebar.style.removeProperty('background');
         } else {
+            sidebar.style.removeProperty('border');
             sidebar.style.width = '0';
             sidebar.style.minWidth = '0';
             sidebar.style.background = 'transparent';
@@ -1407,7 +1484,7 @@ function buildCustomElementNode(item, theme, handlers) {
             entry.setAttribute('role', 'menuitem');
             appendIconNode(entry, mi.icon, mi.icon_url, 15);
             const span = document.createElement('span');
-            span.textContent = mi.label || 'Lien';
+            span.textContent = pickI18nLocal(mi.label, mi.label_i18n) || 'Lien';
             entry.appendChild(span);
             entry.addEventListener('click', (ev) => {
                 ev.stopPropagation();
@@ -1422,6 +1499,7 @@ function buildCustomElementNode(item, theme, handlers) {
             ev.stopPropagation();
             const isOpen = menu.classList.contains('open');
             document.querySelectorAll('.cc-dropdown-menu.open').forEach((m) => m.classList.remove('open'));
+            document.querySelectorAll('.cc-custom-el-dropdown [aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
             if (!isOpen && menuItems.length > 0) {
                 menu.classList.add('open');
                 btn.setAttribute('aria-expanded', 'true');
@@ -1565,11 +1643,11 @@ function applySystemButtonCustomization(target, item) {
 
     if (item.id === 'settings_launch_close' || item.id === 'settings_launch_close_all' || item.id === 'settings_launch_open') {
         const tipEl = target.querySelector('.launch-tooltip');
+        const fallback = (tipEl && tipEl.textContent.trim()) || item.label || '';
         if (tipEl && locTip) tipEl.textContent = locTip;
         if (!hasCustomIcon && !hasCustomMode && !hasCustomText) return;
         const btn = target.querySelector('.launch-icon-btn');
         if (!btn) return;
-        const fallback = (tipEl && tipEl.textContent.trim()) || item.label || '';
         btn.classList.add('cc-has-custom-content');
         const iconPx = s.icon_size
             ? clamp(s.icon_size, 12, 64)
@@ -1607,11 +1685,14 @@ function applySystemButtonCustomization(target, item) {
         target.classList.add('cc-has-custom-content');
         populateButtonNode(target, item, fallback, false);
     } else if (item.id === 'login_header') {
+        const { iconName, iconUrl, showIcon, showText } = resolveButtonDisplay(item, '');
         const titleEl = target.querySelector('#login-title');
-        if (titleEl && locText) titleEl.textContent = locText;
+        if (titleEl) {
+            if (locText) titleEl.textContent = locText;
+            titleEl.style.display = (hasCustomMode && !showText) ? 'none' : '';
+        }
         const iconEl = target.querySelector('#login-header-icon');
         if (iconEl && (hasCustomIcon || hasCustomMode)) {
-            const { iconName, iconUrl, showIcon } = resolveButtonDisplay(item, '');
             if (!showIcon) {
                 iconEl.style.display = 'none';
             } else {
@@ -1781,12 +1862,20 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                 item.id === 'maintenance_notice' ||
                 item.id === 'login_cancel_btn' ||
                 item.id === 'login_azuriom_form' ||
+                item.id === 'login_username_field' ||
+                item.id === 'login_password_field' ||
                 item.id === 'login_auth_divider' ||
                 item.id === 'login_microsoft_desc' ||
                 item.id === 'login_microsoft_section' ||
-                item.id === 'login_button'
+                item.id === 'login_button' ||
+                item.id === 'settings_capes_section' ||
+                item.id === 'settings_skin_dropzone' ||
+                item.id === 'player_role' ||
+                item.id === 'player_money' ||
+                item.id === 'video_widget' ||
+                item.id === 'advert_banner'
             ) {
-                // Keep contextual visibility controlled by updatePlayButtonState() / login.configureAuthMode() / Add Account flow
+                // Keep contextual visibility controlled by runtime state handlers
                 if (wasUserHidden) {
                     target.style.removeProperty('display');
                 }
@@ -1838,7 +1927,7 @@ function applySystemElements(items, selectorMap, theme, customLayerHost, handler
                     const tabPanelAncestor = target.closest('.tabs-settings-content');
                     const origInfo = originalMounts.get(target);
                     const origPanel = tabPanelAncestor || (origInfo?.parent?.closest ? origInfo.parent.closest('.tabs-settings-content') : null);
-                    const tabIdx = origPanel ? settingsTabPanels.indexOf(origPanel) : -1;
+                    const tabIdx = origPanel ? getSettingsPanelIndex(settingsContent, origPanel) : -1;
                     if (tabIdx >= 0) {
                         const freeLayer = getOrCreateSettingsFreeLayer(settingsContent, tabIdx);
                         if (target.parentNode !== freeLayer) {
@@ -1994,6 +2083,7 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 document.querySelectorAll('.cc-dropdown-menu.open').forEach((m) => m.classList.remove('open'));
+                document.querySelectorAll('.cc-custom-el-dropdown [aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
             }
         });
     }
@@ -2005,6 +2095,7 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
         const pageTargets = document.querySelectorAll('[data-cc-page-target]');
 
         document.querySelectorAll('.cc-dropdown-menu.open').forEach((m) => m.classList.remove('open'));
+        document.querySelectorAll('.cc-custom-el-dropdown [aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
 
         if (pageId === 'home') {
             customPanels.forEach((p) => p.classList.remove('active'));
@@ -2076,11 +2167,23 @@ export function applyUiLayout(config, { openExternalUrl } = {}) {
     if (loginCardMain) {
         loginCardMain.classList.toggle('cc-login-card-detached', anyLoginFree);
     }
-    const authDivider = document.getElementById('auth-divider');
     const rawAuthMode = String(config?.auth_mode || '').toLowerCase();
-    if (authDivider && authDivider.dataset.ccUserHidden !== '1') {
-        authDivider.style.display = rawAuthMode === 'both' ? 'flex' : 'none';
-    }
+    const isMsOnly = rawAuthMode === 'microsoft';
+    const isAzOnly = rawAuthMode !== 'microsoft' && rawAuthMode !== 'both';
+    const setAuthDisplay = (id, show, displayVal = '') => {
+        const node = document.getElementById(id);
+        if (!node || node.dataset.ccUserHidden === '1') return;
+        if (!show) node.style.display = 'none';
+        else if (displayVal) node.style.display = displayVal;
+        else node.style.removeProperty('display');
+    };
+    setAuthDisplay('azuriom-auth-section', !isMsOnly, 'flex');
+    setAuthDisplay('login-username-group', !isMsOnly);
+    setAuthDisplay('login-password-group', !isMsOnly);
+    setAuthDisplay('login-btn', !isMsOnly);
+    setAuthDisplay('auth-divider', rawAuthMode === 'both', 'flex');
+    setAuthDisplay('microsoft-auth-section', !isAzOnly, 'flex');
+    setAuthDisplay('microsoft-auth-desc', isMsOnly, 'block');
     applyScreen(layout.elements?.settings, SETTINGS_SELECTOR_MAP, settingsLayers);
     ensureSettingsTabObserver();
     syncSettingsFreeLayers();

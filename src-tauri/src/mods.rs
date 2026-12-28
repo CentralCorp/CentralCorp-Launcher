@@ -56,6 +56,7 @@ pub fn sanitize_instance_slug(slug: &str) -> String {
 pub fn sanitize_mod_filename(mod_file: &str) -> Result<String, String> {
     let trimmed = mod_file.trim();
     if trimmed.is_empty()
+        || trimmed == "."
         || trimmed.contains('/')
         || trimmed.contains('\\')
         || trimmed.contains("..")
@@ -64,12 +65,13 @@ pub fn sanitize_mod_filename(mod_file: &str) -> Result<String, String> {
         return Err(format!("Invalid optional mod filename: '{mod_file}'"));
     }
 
-    // Strip any accidental `-disable` or `.disable` suffix so canonical `file` is always `*.jar`
-    if let Some(stem) = trimmed.strip_suffix(".jar-disable") {
-        return Ok(format!("{stem}.jar"));
-    }
-    if let Some(stem) = trimmed.strip_suffix(".jar.disable") {
-        return Ok(format!("{stem}.jar"));
+    let lower = trimmed.to_ascii_lowercase();
+    // Strip any accidental `-disable` or `.disable` suffix (case-insensitive) so canonical `file` is always `*.jar`
+    for suffix in [".jar-disable", ".jar.disable"] {
+        if lower.ends_with(suffix) && trimmed.len() > suffix.len() {
+            let stem_len = trimmed.len() - suffix.len();
+            return Ok(format!("{}.jar", &trimmed[..stem_len]));
+        }
     }
     Ok(trimmed.to_string())
 }

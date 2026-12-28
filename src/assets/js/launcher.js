@@ -23,6 +23,7 @@ import {
     updatePlayButtonState,
     resolveBackgroundUrl,
     buildDiscordRpcPayload,
+    deleteAccountOptionalModPreferences,
     t,
 } from './utils.js';
 import {
@@ -79,7 +80,7 @@ class Launcher {
         await initTranslations(null, this.config?.ui_layout || null);
         await this.createPanels(Login, Home, Settings);
         applyUiLayout(this.config, { openExternalUrl });
-        window.addEventListener('language-changed', () => {
+        window.addEventListener('language-changed', async () => {
             document.querySelectorAll('[data-cc-default-text]').forEach((n) => {
                 delete n.dataset.ccDefaultText;
             });
@@ -88,9 +89,16 @@ class Launcher {
             this.panelInstances?.home?.renderInstanceSelector?.();
             this.panelInstances?.login?.setStaticTexts?.();
             this.panelInstances?.login?.configureAuthMode?.();
-            this.panelInstances?.login?.setupExternalLinks?.(this.config?.azauth);
+            const azUrl = await configUtil.getAzAuthUrl(this.config).catch(() => this.config?.azauth || '');
+            this.panelInstances?.login?.setupExternalLinks?.(azUrl || this.config?.azauth || '');
             applyUiLayout(this.config, { openExternalUrl });
             this.panelInstances?.settings?.updateModsTabVisibility?.();
+            const account = await this.getCurrentAccount().catch(() => null);
+            updatePlayerWidgets(account, this.config);
+            this.panelInstances?.home?.initAdvert?.();
+            this.panelInstances?.settings?.initPreviewSkin?.(account);
+            this._currentBgUrl = null;
+            this.updateBackground(account);
         });
         this.bindStateEvents();
         await this.getAccounts();
@@ -354,6 +362,11 @@ class Launcher {
                     sawUnverifiedEmail = true;
                 }
                 await this.database.delete(res.uuid, 'accounts');
+                await deleteAccountOptionalModPreferences(
+                    this.database,
+                    fallbackStored || res.uuid,
+                    this.config
+                ).catch(() => {});
                 if (res.uuid === selectedAccount) {
                     await this.database.update({ uuid: '1234' }, 'accounts-selected');
                 }
@@ -455,7 +468,8 @@ class Launcher {
             // Ignore storage errors
         }
 
-        const bgValue = `linear-gradient(rgba(0, 0, 0, ${overlayOpacity}), rgba(0, 0, 0, ${overlayOpacity})), url("${finalBgUrl}")`;
+        const safeBgUrl = String(finalBgUrl || '').replace(/["\\()\r\n]/g, '');
+        const bgValue = `linear-gradient(rgba(0, 0, 0, ${overlayOpacity}), rgba(0, 0, 0, ${overlayOpacity})), url("${safeBgUrl}")`;
         if (this._currentBgUrl === finalBgUrl && this._currentBgOverlay === overlayOpacity && this._currentBgColor === bgColor) {
             return;
         }
