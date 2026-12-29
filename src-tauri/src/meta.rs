@@ -513,6 +513,20 @@ pub fn evaluate_github_release(
     current_version_str: &str,
     platform: &str,
 ) -> AppUpdateInfo {
+    evaluate_github_release_for_arch(
+        release_json,
+        current_version_str,
+        platform,
+        std::env::consts::ARCH,
+    )
+}
+
+pub fn evaluate_github_release_for_arch(
+    release_json: &Value,
+    current_version_str: &str,
+    platform: &str,
+    arch: &str,
+) -> AppUpdateInfo {
     let tag_raw = match release_json.get("tag_name").and_then(|v| v.as_str()) {
         Some(t) if !t.trim().is_empty() => t.trim().trim_start_matches(['v', 'V']),
         _ => {
@@ -557,7 +571,7 @@ pub fn evaluate_github_release(
     let asset_url = release_json
         .get("assets")
         .and_then(|v| v.as_array())
-        .and_then(|assets| pick_platform_asset(assets, platform));
+        .and_then(|assets| pick_platform_asset_for_arch(assets, platform, arch));
 
     AppUpdateInfo {
         update_available: true,
@@ -566,25 +580,48 @@ pub fn evaluate_github_release(
     }
 }
 
-fn pick_platform_asset(assets: &[Value], platform: &str) -> Option<String> {
+fn asset_matches_tokens(name: &str, tokens: &[&str]) -> bool {
+    tokens.iter().any(|tok| {
+        name.contains(&format!("_{tok}"))
+            || name.contains(&format!("-{tok}"))
+            || name.contains(&format!(".{tok}"))
+    })
+}
+
+fn pick_platform_asset_for_arch(assets: &[Value], platform: &str, arch: &str) -> Option<String> {
     let exts: &[&str] = match platform {
         "win32" => &[".msi", "-setup.exe", ".exe"],
         "darwin" => &[".dmg", ".app.tar.gz"],
         _ => &[".appimage", ".deb", ".rpm"],
     };
 
-    for ext in exts {
-        for asset in assets {
-            let name = asset
-                .get("name")
-                .and_then(|v| v.as_str())
-                .unwrap_or_default()
-                .to_ascii_lowercase();
-            // Skip updater signature files (`.sig`)
-            if name.ends_with(".sig") {
-                continue;
-            }
-            if name.ends_with(ext) {
+    let is_arm64 = matches!(arch.to_ascii_lowercase().as_str(), "aarch64" | "arm64");
+    let preferred_tokens: &[&str] = if is_arm64 {
+        &["arm64", "aarch64"]
+    } else {
+        &["x64", "x86_64", "amd64"]
+    };
+    let opposite_tokens: &[&str] = if is_arm64 {
+        &["x64", "x86_64", "amd64"]
+    } else {
+        &["arm64", "aarch64"]
+    };
+
+    let find_with = |predicate: &dyn Fn(&str) -> bool| -> Option<String> {
+        for ext in exts {
+            for asset in assets {
+                let name = asset
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                // Skip updater signature files (`.sig`)
+                if name.ends_with(".sig") || !name.ends_with(ext) {
+                    continue;
+                }
+                if !predicate(&name) {
+                    continue;
+                }
                 if let Some(url) = asset
                     .get("browser_download_url")
                     .and_then(|v| v.as_str())
@@ -594,8 +631,19 @@ fn pick_platform_asset(assets: &[Value], platform: &str) -> Option<String> {
                 }
             }
         }
+        None
+    };
+
+    // 1. Exact architecture match (preferred)
+    if let Some(url) = find_with(&|n| asset_matches_tokens(n, preferred_tokens)) {
+        return Some(url);
     }
-    None
+    // 2. Universal binary fallback (e.g. macOS universal DMG)
+    if let Some(url) = find_with(&|n| asset_matches_tokens(n, &["universal"])) {
+        return Some(url);
+    }
+    // 3. Unlabeled asset fallback (never pick the opposite architecture)
+    find_with(&|n| !asset_matches_tokens(n, opposite_tokens))
 }
 
 #[cfg(test)]
@@ -685,5 +733,49 @@ mod tests {
 
         let same = evaluate_github_release(&release, "5.1.0", "linux");
         assert!(!same.update_available);
+    }
+
+    #[test]
+    fn test_github_release_arch_selection() {
+        let release = json!({
+            "tag_name": "v5.2.0",
+            "html_url": "https://github.com/CentralCorp/CentralCorp-Launcher/releases/tag/v5.2.0",
+            "assets": [
+                { "name": "Launcher_5.2.0_x64_en-US.msi", "browser_download_url": "https://example.com/win-x64.msi" },
+                { "name": "Launcher_5.2.0_arm64_en-US.msi", "browser_download_url": "https://example.com/win-arm64.msi" },
+                { "name": "Launcher_5.2.0_x64.dmg", "browser_download_url": "https://example.com/mac-x64.dmg" },
+                { "name": "Launcher_5.2.0_aarch64.dmg", "browser_download_url": "https://example.com/mac-arm64.dmg" },
+                { "name": "Launcher_5.2.0_amd64.AppImage", "browser_download_url": "https://example.com/linux-x64.AppImage" },
+                { "name": "Launcher_5.2.0_aarch64.AppImage", "browser_download_url": "https://example.com/linux-arm64.AppImage" },
+                { "name": "Launcher_5.2.0_aarch64.AppImage.sig", "browser_download_url": "https://example.com/linux-arm64.AppImage.sig" }
+            ]
+        });
+
+        assert_eq!(evaluate_github_release_for_arch(&release, "5.0.0", "win32", "x86_64").download_url.as_deref(), Some("https://example.com/win-x64.msi"));
+        assert_eq!(evaluate_github_release_for_arch(&release, "5.0.0", "win32", "aarch64").download_url.as_deref(), Some("https://example.com/win-arm64.msi"));
+        assert_eq!(evaluate_github_release_for_arch(&release, "5.0.0", "darwin", "x86_64").download_url.as_deref(), Some("https://example.com/mac-x64.dmg"));
+        assert_eq!(evaluate_github_release_for_arch(&release, "5.0.0", "darwin", "aarch64").download_url.as_deref(), Some("https://example.com/mac-arm64.dmg"));
+        assert_eq!(evaluate_github_release_for_arch(&release, "5.0.0", "linux", "x86_64").download_url.as_deref(), Some("https://example.com/linux-x64.AppImage"));
+        assert_eq!(evaluate_github_release_for_arch(&release, "5.0.0", "linux", "aarch64").download_url.as_deref(), Some("https://example.com/linux-arm64.AppImage"));
+
+        // Falls back to universal DMG on macOS when arch-specific DMG is absent
+        let universal_release = json!({
+            "tag_name": "v5.2.0",
+            "html_url": "https://github.com/CentralCorp/CentralCorp-Launcher/releases/tag/v5.2.0",
+            "assets": [
+                { "name": "Launcher_5.2.0_universal.dmg", "browser_download_url": "https://example.com/mac-universal.dmg" }
+            ]
+        });
+        assert_eq!(evaluate_github_release_for_arch(&universal_release, "5.0.0", "darwin", "aarch64").download_url.as_deref(), Some("https://example.com/mac-universal.dmg"));
+
+        // Never returns opposite arch asset (falls back to release html_url instead)
+        let x64_only = json!({
+            "tag_name": "v5.2.0",
+            "html_url": "https://github.com/CentralCorp/CentralCorp-Launcher/releases/tag/v5.2.0",
+            "assets": [
+                { "name": "Launcher_5.2.0_amd64.AppImage", "browser_download_url": "https://example.com/linux-x64.AppImage" }
+            ]
+        });
+        assert_eq!(evaluate_github_release_for_arch(&x64_only, "5.0.0", "linux", "aarch64").download_url.as_deref(), Some("https://github.com/CentralCorp/CentralCorp-Launcher/releases/tag/v5.2.0"));
     }
 }
