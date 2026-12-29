@@ -385,11 +385,14 @@ class Login {
 
             // Early UX check in hybrid mode (backend Auth-Guard strictly re-verifies on ticket issuance)
             const authMode = String(this.config?.auth_mode || '').toLowerCase();
-            const ag = this.config?.auth_guard || this.activeInstance?.auth_guard || null;
-            const collisionGuardOn = ag
+            const isCollisionGuardActive = (ag) => ag
                 && ag.enabled === true
                 && String(ag.mode || 'strict').toLowerCase() !== 'off'
                 && ag.block_azuriom_microsoft_username_collision !== false;
+            const instancesList = Array.isArray(this.config?.instances) ? this.config.instances : [];
+            const collisionGuardOn = isCollisionGuardActive(this.config?.auth_guard)
+                || isCollisionGuardActive(this.activeInstance?.auth_guard)
+                || instancesList.some((inst) => isCollisionGuardActive(inst?.auth_guard));
             if (authMode === 'both' && collisionGuardOn && account.name) {
                 try {
                     const takenByMicrosoft = await checkMicrosoftUsernameExists(account.name);

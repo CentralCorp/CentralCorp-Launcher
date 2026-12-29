@@ -199,7 +199,7 @@ jobs:
             CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.dmg
 
   release-manifest:
-    if: (success() || failure()) && startsWith(github.ref, 'refs/tags/')
+    if: always() && startsWith(github.ref, 'refs/tags/') && needs.build-launcher.result != 'skipped'
     needs: build-launcher
     runs-on: ubuntu-latest
     steps:

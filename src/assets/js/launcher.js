@@ -33,6 +33,7 @@ import {
     closeWindow,
     authAzuriomVerify,
     authMicrosoftRefresh,
+    checkMicrosoftUsernameExists,
     syncMicrosoftPanel,
     setCloseBehavior,
     setDiscordRpc,
@@ -315,6 +316,26 @@ class Launcher {
                 return { status: 'unverified_email', uuid: stored.uuid };
             }
 
+            const authMode = String(this.config?.auth_mode || '').toLowerCase();
+            const isCollisionGuardActive = (ag) => ag
+                && ag.enabled === true
+                && String(ag.mode || 'strict').toLowerCase() !== 'off'
+                && ag.block_azuriom_microsoft_username_collision !== false;
+            const instancesList = Array.isArray(this.config?.instances) ? this.config.instances : [];
+            const collisionGuardOn = isCollisionGuardActive(this.config?.auth_guard)
+                || isCollisionGuardActive(this.activeInstance?.auth_guard)
+                || instancesList.some((inst) => isCollisionGuardActive(inst?.auth_guard));
+            if (authMode === 'both' && collisionGuardOn && verified.name) {
+                try {
+                    const takenByMicrosoft = await checkMicrosoftUsernameExists(verified.name);
+                    if (takenByMicrosoft) {
+                        return { status: 'username_reserved_microsoft', uuid: stored.uuid };
+                    }
+                } catch (checkErr) {
+                    console.warn('Microsoft username collision check on startup failed (fail-open):', checkErr);
+                }
+            }
+
             // Preserve locally cached custom skin variant/base64 if verify response has empty skins
             if (
                 (!verified.profile?.skins || verified.profile.skins.length === 0) &&
@@ -365,6 +386,7 @@ class Launcher {
 
         const validAccounts = [];
         let sawUnverifiedEmail = false;
+        let sawUsernameReserved = false;
 
         for (let i = 0; i < settled.length; i++) {
             const item = settled[i];
@@ -375,9 +397,15 @@ class Launcher {
             }
 
             const res = item.value;
-            if (res.status === 'remove' || res.status === 'unverified_email') {
+            if (
+                res.status === 'remove'
+                || res.status === 'unverified_email'
+                || res.status === 'username_reserved_microsoft'
+            ) {
                 if (res.status === 'unverified_email') {
                     sawUnverifiedEmail = true;
+                } else if (res.status === 'username_reserved_microsoft') {
+                    sawUsernameReserved = true;
                 }
                 await this.database.delete(res.uuid, 'accounts');
                 await deleteAccountOptionalModPreferences(
@@ -401,6 +429,9 @@ class Launcher {
             changePanel('login');
             if (sawUnverifiedEmail && this.panelInstances?.login?.showEmailVerificationCard) {
                 this.panelInstances.login.showEmailVerificationCard();
+            } else if (sawUsernameReserved) {
+                const infoEl = document.querySelector('.info-login');
+                if (infoEl) infoEl.textContent = t('auth_guard_username_reserved_microsoft');
             }
             this.hidePreloader();
             return;

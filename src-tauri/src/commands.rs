@@ -676,6 +676,15 @@ pub async fn auth_azuriom_logout(
         .map_err(|e| e.to_string())
 }
 
+fn build_mojang_profile_url(base: &str, username: &str) -> Result<url::Url, String> {
+    let normalized_base = base.trim().trim_end_matches('/');
+    let mut url = url::Url::parse(normalized_base).map_err(|e| e.to_string())?;
+    url.path_segments_mut()
+        .map_err(|_| "Invalid Mojang API URL".to_string())?
+        .push(username);
+    Ok(url)
+}
+
 /// Checks whether a Minecraft username currently belongs to an official Microsoft/Mojang account.
 ///
 /// Fails open (`Ok(false)`) on network errors, timeouts, or HTTP 5xx so Azuriom logins are not
@@ -690,11 +699,7 @@ pub async fn check_microsoft_username_exists(
         return Ok(false);
     }
 
-    let mut url = url::Url::parse("https://api.mojang.com/users/profiles/minecraft/")
-        .map_err(|e| e.to_string())?;
-    url.path_segments_mut()
-        .map_err(|_| "Invalid Mojang API URL".to_string())?
-        .push(trimmed);
+    let url = build_mojang_profile_url("https://api.mojang.com/users/profiles/minecraft", trimmed)?;
 
     let resp = match state
         .http()
@@ -3363,6 +3368,39 @@ mod tests {
 
         state.shutdown_auth_guard();
         srv.abort();
+    }
+
+    #[test]
+    fn test_build_mojang_profile_url_has_no_double_slash() {
+        let u1 = build_mojang_profile_url(
+            "https://api.mojang.com/users/profiles/minecraft",
+            "Notch",
+        )
+        .unwrap();
+        assert_eq!(
+            u1.as_str(),
+            "https://api.mojang.com/users/profiles/minecraft/Notch"
+        );
+
+        let u2 = build_mojang_profile_url(
+            "https://api.mojang.com/users/profiles/minecraft/",
+            "Steve",
+        )
+        .unwrap();
+        assert_eq!(
+            u2.as_str(),
+            "https://api.mojang.com/users/profiles/minecraft/Steve"
+        );
+
+        let u3 = build_mojang_profile_url(
+            "https://api.mojang.com/users/profiles/minecraft/",
+            "a/b c",
+        )
+        .unwrap();
+        assert_eq!(
+            u3.as_str(),
+            "https://api.mojang.com/users/profiles/minecraft/a%2Fb%20c"
+        );
     }
 }
 
