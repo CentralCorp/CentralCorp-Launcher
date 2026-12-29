@@ -41,6 +41,8 @@ jobs:
           CANDIDATE="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
           if git ls-remote --exit-code --heads https://github.com/CentralCorp/minecraft-rust-core.git "$CANDIDATE" >/dev/null 2>&1; then
             echo "ref=$CANDIDATE" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads https://github.com/CentralCorp/minecraft-rust-core.git v2-opti >/dev/null 2>&1; then
+            echo "ref=v2-opti" >> "$GITHUB_OUTPUT"
           elif git ls-remote --exit-code --heads https://github.com/CentralCorp/minecraft-rust-core.git v2-rework >/dev/null 2>&1; then
             echo "ref=v2-rework" >> "$GITHUB_OUTPUT"
           else
