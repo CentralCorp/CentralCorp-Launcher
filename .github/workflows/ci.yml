@@ -13,21 +13,40 @@ permissions:
 
 jobs:
   build-launcher:
+    name: Build (${{ matrix.target_key }})
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-15-intel'
-            target_key: 'macos-universal'
-            args: '--target universal-apple-darwin'
-          - platform: 'ubuntu-22.04'
-            target_key: 'linux-x64'
-            args: ''
           - platform: 'windows-latest'
             target_key: 'windows-x64'
+            rust_target: 'x86_64-pc-windows-msvc'
+            args: ''
+          - platform: 'windows-11-arm'
+            target_key: 'windows-arm64'
+            rust_target: 'aarch64-pc-windows-msvc'
+            args: '--target aarch64-pc-windows-msvc'
+          - platform: 'macos-26'
+            target_key: 'macos-x64'
+            rust_target: 'x86_64-apple-darwin'
+            args: '--target x86_64-apple-darwin'
+          - platform: 'macos-26'
+            target_key: 'macos-arm64'
+            rust_target: 'aarch64-apple-darwin'
+            args: '--target aarch64-apple-darwin'
+          - platform: 'ubuntu-24.04'
+            target_key: 'linux-x64'
+            rust_target: 'x86_64-unknown-linux-gnu'
+            args: ''
+          - platform: 'ubuntu-24.04-arm'
+            target_key: 'linux-arm64'
+            rust_target: 'aarch64-unknown-linux-gnu'
             args: ''
 
     runs-on: ${{ matrix.platform }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ startsWith(matrix.platform, 'macos-') && '11.0' || '' }}
     steps:
       - name: Check out CentralCorp-Launcher
         uses: actions/checkout@v4
@@ -57,7 +76,7 @@ jobs:
           path: CentralCorp/minecraft-rust-core
 
       - name: Install Linux WebKit2GTK & AppIndicator dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+        if: startsWith(matrix.platform, 'ubuntu-')
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
@@ -70,11 +89,12 @@ jobs:
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ startsWith(matrix.platform, 'macos-') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.rust_target }}
 
       - name: Rust Cargo Cache
         uses: swatinem/rust-cache@v2
         with:
+          shared-key: ${{ matrix.target_key }}
           workspaces: |
             CentralCorp/minecraft-rust-core
             CentralCorp/CentralCorp-Launcher/src-tauri -> target
@@ -97,7 +117,7 @@ jobs:
           projectPath: CentralCorp/CentralCorp-Launcher
           tagName: v__VERSION__
           releaseName: 'Release v__VERSION__'
-          releaseBody: 'Download the installer for your platform below.'
+          releaseBody: 'Download the installer for your platform and architecture below (Windows x64/ARM64, macOS Intel/Apple Silicon, Linux x64/ARM64).'
           releaseDraft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: ${{ matrix.args }}
@@ -123,20 +143,22 @@ jobs:
               }
             }
             const targetRoot = path.join('src-tauri', 'target');
+            const rustTarget = '${{ matrix.rust_target }}';
             const exeTargets = [
+              path.join(targetRoot, rustTarget, 'release', 'centralcorp-launcher'),
+              path.join(targetRoot, rustTarget, 'release', 'centralcorp-launcher.exe'),
               path.join(targetRoot, 'release', 'centralcorp-launcher'),
               path.join(targetRoot, 'release', 'centralcorp-launcher.exe'),
-              path.join(targetRoot, 'universal-apple-darwin', 'release', 'centralcorp-launcher'),
             ];
             for (const f of exeTargets) {
               if (fs.existsSync(f)) candidates.unshift(f);
             }
+            walk(path.join(targetRoot, rustTarget, 'release', 'bundle'));
             walk(path.join(targetRoot, 'release', 'bundle'));
-            walk(path.join(targetRoot, 'universal-apple-darwin', 'release', 'bundle'));
             const interesting = candidates.filter((f, idx, arr) =>
               arr.indexOf(f) === idx && (
                 /centralcorp-launcher(\.exe)?$/.test(f) ||
-                /\.(AppImage|deb|msi|exe|dmg)$/i.test(f)
+                /\.(AppImage|deb|rpm|msi|exe|dmg)$/i.test(f)
               )
             );
             const artifacts = interesting.map((file) => {
@@ -171,6 +193,7 @@ jobs:
             CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/centralcorp-launcher.exe
             CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.AppImage
             CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.deb
+            CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.rpm
             CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.msi
             CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.exe
             CentralCorp/CentralCorp-Launcher/src-tauri/target/**/release/bundle/**/*.dmg
@@ -236,4 +259,3 @@ jobs:
             -H "Authorization: Bearer $AUTH_GUARD_MANIFEST_TOKEN" \
             -H "Content-Type: application/json" \
             --data-binary @release-manifest.json
-
