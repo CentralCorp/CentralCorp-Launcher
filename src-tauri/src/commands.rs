@@ -1350,7 +1350,7 @@ async fn prepare_auth_guard_launch(
     account: &AuthAccount,
     instance_slug: &str,
     instance_dir: &std::path::Path,
-    close_behavior: &str,
+    _close_behavior: &str,
     extra_env: &mut std::collections::HashMap<String, String>,
 ) -> Result<AuthGuardLaunchHandle, String> {
     let mut handle = AuthGuardLaunchHandle {
@@ -1452,28 +1452,26 @@ async fn prepare_auth_guard_launch(
         }
     }
 
-    if !close_behavior.trim().eq_ignore_ascii_case("close-launcher") {
-        match state.ensure_auth_guard_ipc_server().await {
-            Ok(server) => {
-                let ipc_token = generate_ipc_token();
-                server.register_session(
-                    ipc_token.clone(),
-                    AuthGuardIpcSession {
-                        provider: provider.to_string(),
-                        access_token: account.access_token.clone(),
-                        instance: instance_slug.to_string(),
-                        ticket_url,
-                        launcher_version: meta.version.clone(),
-                        binary_hash,
-                    },
-                );
-                extra_env.insert(ENV_IPC_URL.to_string(), server.ticket_url());
-                extra_env.insert(ENV_IPC_TOKEN.to_string(), ipc_token.clone());
-                handle.ipc_token = Some(ipc_token);
-            }
-            Err(err) => {
-                tracing::warn!("Auth-Guard loopback IPC server failed to start: {err}");
-            }
+    match state.ensure_auth_guard_ipc_server().await {
+        Ok(server) => {
+            let ipc_token = generate_ipc_token();
+            server.register_session(
+                ipc_token.clone(),
+                AuthGuardIpcSession {
+                    provider: provider.to_string(),
+                    access_token: account.access_token.clone(),
+                    instance: instance_slug.to_string(),
+                    ticket_url,
+                    launcher_version: meta.version.clone(),
+                    binary_hash,
+                },
+            );
+            extra_env.insert(ENV_IPC_URL.to_string(), server.ticket_url());
+            extra_env.insert(ENV_IPC_TOKEN.to_string(), ipc_token.clone());
+            handle.ipc_token = Some(ipc_token);
+        }
+        Err(err) => {
+            tracing::warn!("Auth-Guard loopback IPC server failed to start: {err}");
         }
     }
 
@@ -3210,7 +3208,7 @@ mod tests {
         assert!(h_off.ticket_file.is_none());
         assert!(env_off.is_empty());
 
-        // 2. Panel mode derives /utils/auth-guard/ticket; close-launcher omits IPC vars
+        // 2. Panel mode derives /utils/auth-guard/ticket; close-launcher keeps IPC active (window hides without exiting)
         let mut env_close = std::collections::HashMap::new();
         let h_close = prepare_auth_guard_launch(
             &state,
@@ -3230,8 +3228,11 @@ mod tests {
             env_close.get(ENV_JWKS_URL).map(String::as_str),
             Some(format!("{base}/utils/auth-guard/jwks").as_str())
         );
-        assert!(!env_close.contains_key(ENV_IPC_URL));
-        assert!(!env_close.contains_key(ENV_IPC_TOKEN));
+        assert!(env_close.get(ENV_IPC_URL).unwrap().starts_with("http://127.0.0.1:"));
+        assert!(env_close.contains_key(ENV_IPC_TOKEN));
+        if let Some(tok) = h_close.ipc_token.as_deref() {
+            state.revoke_auth_guard_ipc_token(tok);
+        }
         let ticket_path = h_close.ticket_file.unwrap();
         assert!(ticket_path.exists());
         state.remove_auth_ticket_file(&ticket_path);
