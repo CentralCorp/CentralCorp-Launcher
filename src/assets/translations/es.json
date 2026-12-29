@@ -139,5 +139,6 @@
     "auth_guard_maintenance": "Este servidor está actualmente en mantenimiento.",
     "auth_guard_account_banned": "Tu cuenta está baneada de este servidor.",
     "auth_guard_not_whitelisted": "Tu cuenta no está en la lista blanca de esta instancia.",
+    "auth_guard_username_reserved_microsoft": "Este nombre de usuario pertenece a una cuenta oficial de Microsoft. Inicia sesión con Microsoft o elige otro nombre.",
     "auth_guard_error": "La verificación de seguridad falló. Inténtalo más tarde."
 }

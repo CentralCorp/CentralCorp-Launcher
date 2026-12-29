@@ -88,6 +88,7 @@ pub fn run() {
             commands::auth_azuriom_login,
             commands::auth_azuriom_verify,
             commands::auth_azuriom_logout,
+            commands::check_microsoft_username_exists,
             commands::auth_microsoft_login,
             commands::auth_microsoft_refresh,
             commands::sync_microsoft_panel,

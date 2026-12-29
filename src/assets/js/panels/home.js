@@ -827,8 +827,12 @@ class Home {
         const msg = String(rawMessage || '');
         const lower = msg.toLowerCase();
         const codeMap = [
+            ['auth_guard_username_reserved_microsoft', 'auth_guard_username_reserved_microsoft'],
+            ['username_reserved_microsoft', 'auth_guard_username_reserved_microsoft'],
             ['auth_guard_outdated_launcher', 'auth_guard_outdated_launcher'],
+            ['auth_guard_launcher_outdated', 'auth_guard_outdated_launcher'],
             ['auth_guard_invalid_build_hash', 'auth_guard_invalid_build_hash'],
+            ['auth_guard_invalid_build_manifest', 'auth_guard_invalid_build_hash'],
             ['auth_guard_maintenance', 'auth_guard_maintenance'],
             ['auth_guard_account_banned', 'auth_guard_account_banned'],
             ['auth_guard_not_whitelisted', 'auth_guard_not_whitelisted'],
@@ -853,7 +857,7 @@ class Home {
         progressBar.style.display = 'none';
         const displayMessage = this.formatLaunchErrorMessage(message);
         const isAuthGuardError = String(message || '').toLowerCase().includes('auth_guard_');
-        info.style.display = 'none';
+        info.style.display = isAuthGuardError ? '' : 'none';
         playBtn.style.display = '';
         playBtn.title = isAuthGuardError ? displayMessage : '';
         info.textContent = isAuthGuardError ? displayMessage : t('verification');

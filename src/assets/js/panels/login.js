@@ -23,6 +23,7 @@ import {
     getLauncherMeta,
     authAzuriomLogin,
     authMicrosoftLogin,
+    checkMicrosoftUsernameExists,
     openExternalUrl,
 } from '../utils/tauri-bridge.js';
 
@@ -380,6 +381,31 @@ class Login {
             if (this.config.email_verified && !account.user_info?.verified) {
                 this.showEmailVerificationCard();
                 return;
+            }
+
+            // Early UX check in hybrid mode (backend Auth-Guard strictly re-verifies on ticket issuance)
+            const authMode = String(this.config?.auth_mode || '').toLowerCase();
+            const ag = this.config?.auth_guard || this.activeInstance?.auth_guard || null;
+            const collisionGuardOn = ag
+                && ag.enabled === true
+                && String(ag.mode || 'strict').toLowerCase() !== 'off'
+                && ag.block_azuriom_microsoft_username_collision !== false;
+            if (authMode === 'both' && collisionGuardOn && account.name) {
+                try {
+                    const takenByMicrosoft = await checkMicrosoftUsernameExists(account.name);
+                    if (takenByMicrosoft) {
+                        const msg = t('auth_guard_username_reserved_microsoft');
+                        if (a2fCode) {
+                            elements.infoLogin2f.textContent = msg;
+                        } else {
+                            elements.infoLogin.textContent = msg;
+                        }
+                        this.setFormDisabled(elements, false);
+                        return;
+                    }
+                } catch (checkErr) {
+                    console.warn('Microsoft username collision pre-check failed (fail-open):', checkErr);
+                }
             }
 
             await this.saveAccount(account);

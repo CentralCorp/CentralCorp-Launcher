@@ -289,3 +289,9 @@ export async function submitPlayerLog(payload, panel_base_url = null) {
         panel_base_url: panel_base_url || null,
     });
 }
+
+export async function checkMicrosoftUsernameExists(username) {
+    return invoke('check_microsoft_username_exists', {
+        username: String(username || '').trim(),
+    });
+}

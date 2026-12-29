@@ -676,6 +676,67 @@ pub async fn auth_azuriom_logout(
         .map_err(|e| e.to_string())
 }
 
+/// Checks whether a Minecraft username currently belongs to an official Microsoft/Mojang account.
+///
+/// Fails open (`Ok(false)`) on network errors, timeouts, or HTTP 5xx so Azuriom logins are not
+/// blocked during Mojang outages; the Panel/Plugin strictly re-verifies on ticket issuance.
+#[tauri::command]
+pub async fn check_microsoft_username_exists(
+    state: State<'_, LauncherState>,
+    username: String,
+) -> Result<bool, String> {
+    let trimmed = username.trim();
+    if trimmed.is_empty() || trimmed.len() > 32 {
+        return Ok(false);
+    }
+
+    let mut url = url::Url::parse("https://api.mojang.com/users/profiles/minecraft/")
+        .map_err(|e| e.to_string())?;
+    url.path_segments_mut()
+        .map_err(|_| "Invalid Mojang API URL".to_string())?
+        .push(trimmed);
+
+    let resp = match state
+        .http()
+        .get(url)
+        .timeout(std::time::Duration::from_secs(3))
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(err) => {
+            tracing::warn!("Mojang username lookup failed (fail-open): {err}");
+            return Ok(false);
+        }
+    };
+
+    match resp.status().as_u16() {
+        200 => {
+            let body: serde_json::Value = match resp.json().await {
+                Ok(v) => v,
+                Err(_) => return Ok(false),
+            };
+            let has_id = body
+                .get("id")
+                .and_then(|v| v.as_str())
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false);
+            let has_name = body
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false);
+            Ok(has_id && has_name)
+        }
+        204 | 404 => Ok(false),
+        status => {
+            tracing::warn!("Mojang username lookup returned HTTP {status} (fail-open)");
+            Ok(false)
+        }
+    }
+}
+
 fn resolve_azauth_base(base_url: &str) -> Result<String, String> {
     let trimmed = base_url.trim();
     if !trimmed.is_empty() {
