@@ -1,6 +1,6 @@
 [package]
 name = "centralcorp-launcher"
-version = "5.0.0-preview.27"
+version = "27.1.0"
 description = "CentralCorp Desktop Minecraft Launcher (Tauri v2 + Rust)"
 authors = ["CentralCorp"]
 edition = "2021"
@@ -17,7 +17,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
-minecraft-rust-core = { path = "../../minecraft-rust-core" }
+minecraft-rust-core = "27.1.0"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 dirs = "5.0"

@@ -2,7 +2,7 @@ name: Launcher Build
 
 on:
   push:
-    branches: [ master, main, v2-rework, v2-opti ]
+    branches: [ master ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -53,28 +53,6 @@ jobs:
         with:
           path: CentralCorp/CentralCorp-Launcher
 
-      - name: Resolve minecraft-rust-core branch
-        id: core-ref
-        shell: bash
-        run: |
-          CANDIDATE="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
-          if git ls-remote --exit-code --heads https://github.com/CentralCorp/minecraft-rust-core.git "$CANDIDATE" >/dev/null 2>&1; then
-            echo "ref=$CANDIDATE" >> "$GITHUB_OUTPUT"
-          elif git ls-remote --exit-code --heads https://github.com/CentralCorp/minecraft-rust-core.git v2-opti >/dev/null 2>&1; then
-            echo "ref=v2-opti" >> "$GITHUB_OUTPUT"
-          elif git ls-remote --exit-code --heads https://github.com/CentralCorp/minecraft-rust-core.git v2-rework >/dev/null 2>&1; then
-            echo "ref=v2-rework" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Check out minecraft-rust-core
-        uses: actions/checkout@v4
-        with:
-          repository: CentralCorp/minecraft-rust-core
-          ref: ${{ steps.core-ref.outputs.ref }}
-          path: CentralCorp/minecraft-rust-core
-
       - name: Install Linux WebKit2GTK & AppIndicator dependencies
         if: startsWith(matrix.platform, 'ubuntu-')
         run: |
@@ -96,7 +74,6 @@ jobs:
         with:
           shared-key: ${{ matrix.target_key }}
           workspaces: |
-            CentralCorp/minecraft-rust-core
             CentralCorp/CentralCorp-Launcher/src-tauri -> target
 
       - name: Install Tauri CLI

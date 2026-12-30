@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "centralcorp-launcher"
-version = "5.0.0-preview.27"
+version = "27.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2303,7 +2303,9 @@ dependencies = [
 
 [[package]]
 name = "minecraft-rust-core"
-version = "5.0.0"
+version = "27.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e9f7e7f493867d0cdb254d78a457614bc93c4a027d8437b7fd935405233ab245"
 dependencies = [
  "base64 0.22.1",
  "flate2",

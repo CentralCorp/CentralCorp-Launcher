@@ -2,7 +2,7 @@ name: UI Parity & Pixel Diff
 
 on:
   push:
-    branches: [ master, main, v2-rework, v2-opti ]
+    branches: [ master ]
     paths:
       - 'src/**'
       - 'preview/**'
