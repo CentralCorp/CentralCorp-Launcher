@@ -444,6 +444,25 @@ async function addAccount(rawAccount) {
     }
 }
 
+function toSafeCssUrl(rawUrl) {
+    const value = String(rawUrl || '').trim();
+    if (!value || /["'()\\\r\n\0]/.test(value)) {
+        return `url("${DEFAULT_AVATAR}")`;
+    }
+    const lower = value.toLowerCase();
+    const isAllowed =
+        lower.startsWith('https://') ||
+        lower.startsWith('http://') ||
+        lower.startsWith('tauri://') ||
+        lower.startsWith('asset://') ||
+        lower.startsWith('data:image/png;') ||
+        lower.startsWith('data:image/jpeg;') ||
+        lower.startsWith('data:image/webp;') ||
+        lower.startsWith('data:image/gif;') ||
+        (!/^[a-z][a-z0-9+.-]*:/.test(lower) && !lower.startsWith('//'));
+    return isAllowed ? `url("${value}")` : `url("${DEFAULT_AVATAR}")`;
+}
+
 async function accountSelect(uuid, accountObj = null) {
     const accountEl = document.getElementById(uuid);
     const activeAccount = document.querySelector('.active-account');
@@ -456,7 +475,7 @@ async function accountSelect(uuid, accountObj = null) {
         const imgEl = accountEl.querySelector('.account-image');
         const playerHead = document.querySelector('.player-head');
         if (imgEl && imgEl.src && playerHead) {
-            playerHead.style.backgroundImage = `url("${imgEl.src}")`;
+            playerHead.style.backgroundImage = toSafeCssUrl(imgEl.src);
         } else {
             const pseudo = accountEl.querySelector('.account-name')?.textContent || '';
             await headplayer(pseudo);
@@ -471,16 +490,16 @@ async function headplayer(accountOrPseudo) {
     const azauth = await resolveAzAuthBase();
     if (accountOrPseudo && typeof accountOrPseudo === 'object') {
         const avatarUrl = await resolveAccountAvatarUrl(accountOrPseudo, azauth);
-        playerHead.style.backgroundImage = `url("${avatarUrl}")`;
+        playerHead.style.backgroundImage = toSafeCssUrl(avatarUrl);
         return;
     }
 
     const pseudo = String(accountOrPseudo || '');
     if (pseudo && azauth) {
         const avatarUrl = await resolveAccountAvatarUrl({ name: pseudo, meta: { type: 'AZauth' } }, azauth);
-        playerHead.style.backgroundImage = `url("${avatarUrl}")`;
+        playerHead.style.backgroundImage = toSafeCssUrl(avatarUrl);
     } else {
-        playerHead.style.backgroundImage = `url("${DEFAULT_AVATAR}")`;
+        playerHead.style.backgroundImage = toSafeCssUrl(DEFAULT_AVATAR);
     }
 }
 

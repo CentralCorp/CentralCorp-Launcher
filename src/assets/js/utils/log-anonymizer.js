@@ -76,9 +76,19 @@ export function anonymizeLogText(input) {
     // JWT tokens
     text = text.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '***');
 
+    // CentralCorp Auth-Guard tickets & prefixed API tokens
+    text = text.replace(/\bccag1\.[A-Za-z0-9._-]+/g, '***');
+    text = text.replace(/\b(?:cc_ag_|ccag_srv_|cc_pat_)[A-Za-z0-9._-]+/g, '***');
+
+    // bcrypt hashes ($2a$, $2b$, $2y$)
+    text = text.replace(/\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}/g, '***');
+
     // CLI flags & key=value credentials
-    text = text.replace(/(--(?:accessToken|refreshToken|clientToken|userProperties|xuid|uuid|username|sessionId|session|password|token)\s+)(?:"[^"]*"|\S+)/gi, '$1***');
+    text = text.replace(/(--(?:accessToken|refreshToken|clientToken|clientId|userProperties|xuid|uuid|username|sessionId|session|password|token)\s+)(?:"[^"]*"|\S+)/gi, '$1***');
     text = text.replace(/\b(access_?token|refresh_?token|id_?token|client_?secret|auth_?token|session_?id|password|passwd|secret)\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s\r\n&,;}\]]+)/gi, '$1=***');
+
+    // URL query parameters containing tokens / OAuth codes
+    text = text.replace(/([?&](?:token|access_token|refresh_token|id_token|code|auth|session|session_id|ticket|key|api_key)=)[^&\s\r\n"'#)]+/gi, '$1***');
 
     // JSON sensitive fields
     text = text.replace(/("(?:accessToken|refreshToken|access_token|refresh_token|id_token|clientToken|token|password|secret|apiKey|api_key|uuid|xuid|username|playerName|email|sessionId|session)"\s*:\s*)"[^"]*"/gi, '$1"***"');
@@ -99,6 +109,16 @@ export function anonymizeLogText(input) {
     // Local home directories (Windows / macOS / Linux)
     text = text.replace(/([A-Za-z]:\\Users\\)[^\\/\r\n"']+/g, '$1***');
     text = text.replace(/(\/(?:home|Users)\/)[^/\s\r\n"']+/g, '$1***');
+
+    // IPv4-mapped IPv6 and IPv6 addresses (keep loopback ::1 and unspecified ::)
+    text = text.replace(
+        /(?<![A-Za-z0-9:])(?:(?:[0-9a-fA-F]{1,4}:){1,4}:(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)|::(?:[fF]{4}:)?(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d))(?![\d.])/g,
+        (ip) => (ip === '::ffff:127.0.0.1' || ip === '::127.0.0.1' ? ip : '***')
+    );
+    text = text.replace(
+        /(?<![A-Za-z0-9:])(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,7}:|(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}|(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}|(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}|(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:(?::[0-9a-fA-F]{1,4}){1,6}|:(?::[0-9a-fA-F]{1,4}){1,7})(?![A-Za-z0-9:]|\.\d)/g,
+        (ip) => (ip === '::1' || ip === '::' ? ip : '***')
+    );
 
     // Public/LAN IPv4 addresses (keep 127.0.0.1 and 0.0.0.0)
     text = text.replace(/(?<![\d.])((?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])/g, (ip) => {

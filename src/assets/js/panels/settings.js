@@ -1151,11 +1151,15 @@ class Settings {
         try {
             const accounts = (await this.database?.getAll('accounts')) || [];
             const secrets = [];
-            accounts.forEach((acc) => {
+            accounts.forEach((entry) => {
+                const acc = entry?.value ?? entry;
                 if (acc?.name) secrets.push(String(acc.name));
                 if (acc?.uuid) secrets.push(String(acc.uuid));
                 if (acc?.access_token) secrets.push(String(acc.access_token));
+                if (acc?.client_token) secrets.push(String(acc.client_token));
                 if (acc?.refresh_token) secrets.push(String(acc.refresh_token));
+                if (acc?.xbox?.xuid) secrets.push(String(acc.xbox.xuid));
+                if (acc?.xbox?.gamertag) secrets.push(String(acc.xbox.gamertag));
             });
             setKnownSensitiveValues(secrets);
         } catch (_) {}

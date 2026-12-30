@@ -784,41 +784,44 @@ pub async fn auth_microsoft_login(
     let nav_tx = Arc::clone(&tx_holder);
     let nav_app = app.clone();
 
-    let mut builder =
-        WebviewWindowBuilder::new(&app, MS_POPUP_WINDOW_LABEL, WebviewUrl::External(auth_url))
-            .title("Connexion Microsoft")
-            .inner_size(480.0, 640.0)
-            .min_inner_size(380.0, 500.0)
-            .resizable(true)
-            .center()
-            .focused(true)
-            .on_navigation(move |navigated_url| {
-                if let Some(outcome) =
-                    MicrosoftClient::extract_code_from_redirect_url(navigated_url.as_str())
-                {
-                    if let Ok(mut guard) = nav_tx.lock() {
-                        if let Some(sender) = guard.take() {
-                            let _ = sender.send(Some(outcome));
-                        }
-                    }
-                    // Close asynchronously outside WebKitGTK navigation callback to avoid deadlock
-                    let close_handle = nav_app.clone();
-                    tauri::async_runtime::spawn(async move {
-                        if let Some(win) = close_handle.get_webview_window(MS_POPUP_WINDOW_LABEL) {
-                            let _ = win.close();
-                        }
-                    });
-                    return false;
+    let mut builder = WebviewWindowBuilder::new(
+        &app,
+        MS_POPUP_WINDOW_LABEL,
+        WebviewUrl::External(auth_url.clone()),
+    )
+    .title("Connexion Microsoft")
+    .inner_size(480.0, 640.0)
+    .min_inner_size(380.0, 500.0)
+    .resizable(true)
+    .center()
+    .focused(true)
+    .on_navigation(move |navigated_url| {
+        if let Some(outcome) =
+            MicrosoftClient::extract_code_from_redirect_url(navigated_url.as_str())
+        {
+            if let Ok(mut guard) = nav_tx.lock() {
+                if let Some(sender) = guard.take() {
+                    let _ = sender.send(Some(outcome));
                 }
-                true
+            }
+            // Close asynchronously outside WebKitGTK navigation callback to avoid deadlock
+            let close_handle = nav_app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Some(win) = close_handle.get_webview_window(MS_POPUP_WINDOW_LABEL) {
+                    let _ = win.close();
+                }
             });
+            return false;
+        }
+        true
+    });
 
     if let Some(main_win) = app.get_webview_window("main") {
         if let Ok(b) = builder.parent(&main_win) {
             builder = b;
         } else {
             // Re-initialize if `.parent()` failed on a platform without native parent support
-            let fallback_url: tauri::Url = auth_url_str.parse().unwrap();
+            let fallback_url = auth_url;
             let nav_tx2 = Arc::clone(&tx_holder);
             let nav_app2 = app.clone();
             builder = WebviewWindowBuilder::new(
@@ -1275,6 +1278,63 @@ async fn get_or_fetch_mods_manifest(
     Ok(manifest)
 }
 
+fn is_safe_data_directory_segment(seg: &str) -> bool {
+    !seg.is_empty()
+        && seg != "."
+        && seg != ".."
+        && !seg.contains("..")
+        && !seg.contains('/')
+        && !seg.contains('\\')
+        && !seg.contains(':')
+        && !seg.contains('\0')
+}
+
+fn validate_game_root_path(raw: &std::path::Path) -> Result<PathBuf, String> {
+    let raw_str = raw.to_string_lossy();
+    let trimmed = raw_str.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return Err("Invalid data directory: path is empty or contains null byte".to_string());
+    }
+
+    let candidate = PathBuf::from(trimmed);
+    if candidate
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err("Invalid data directory: parent traversal is not allowed".to_string());
+    }
+
+    let file_name = candidate
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| "Invalid data directory: missing directory name".to_string())?;
+    if !is_safe_data_directory_segment(file_name) {
+        return Err(format!("Invalid data directory segment '{file_name}'"));
+    }
+
+    let allowed_root = crate::meta::default_os_data_root();
+    let allowed_root_cmp = std::fs::canonicalize(&allowed_root).unwrap_or_else(|_| allowed_root.clone());
+    let Some(parent) = candidate.parent() else {
+        return Err("Invalid data directory: missing parent directory".to_string());
+    };
+    let parent_cmp = std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+    let matches_root = if cfg!(windows) {
+        parent_cmp
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&allowed_root_cmp.to_string_lossy())
+    } else {
+        parent_cmp == allowed_root_cmp
+    };
+    if !matches_root {
+        return Err(format!(
+            "Rejected data directory outside OS data root '{}'",
+            allowed_root.display()
+        ));
+    }
+
+    Ok(allowed_root.join(file_name))
+}
+
 #[tauri::command(rename_all = "snake_case")]
 pub async fn list_optional_mods(
     state: State<'_, LauncherState>,
@@ -1282,13 +1342,13 @@ pub async fn list_optional_mods(
     instance_slug: String,
     mods_url: String,
 ) -> Result<Vec<OptionalModState>, String> {
+    let root = validate_game_root_path(std::path::Path::new(data_directory.trim()))?;
     let trimmed_url = mods_url.trim();
     if trimmed_url.is_empty() && state.fresh_instance_mods(&instance_slug).is_none() {
         return Ok(Vec::new());
     }
 
     let manifest = get_or_fetch_mods_manifest(state.inner(), &instance_slug, trimmed_url, 10).await?;
-    let root = PathBuf::from(data_directory.trim());
     let slug = instance_slug.clone();
 
     let _io_guard = state.mods_io_lock().lock().await;
@@ -1305,7 +1365,7 @@ pub async fn toggle_optional_mod(
     mod_file: String,
     enabled: bool,
 ) -> Result<OptionalModState, String> {
-    let root = PathBuf::from(data_directory.trim());
+    let root = validate_game_root_path(std::path::Path::new(data_directory.trim()))?;
     let _io_guard = state.mods_io_lock().lock().await;
     tokio::task::spawn_blocking(move || {
         toggle_optional_mod_on_disk(&root, &instance_slug, &mod_file, enabled)
@@ -1321,6 +1381,7 @@ pub async fn sync_optional_mods(
     instance_slug: String,
     mods_url: Option<String>,
 ) -> Result<(), String> {
+    let root = validate_game_root_path(std::path::Path::new(data_directory.trim()))?;
     let cached_or_fetched = if let Some(cached) = state.fresh_instance_mods(&instance_slug) {
         Some(cached)
     } else if let Some(url) = mods_url.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
@@ -1331,7 +1392,6 @@ pub async fn sync_optional_mods(
         None
     };
 
-    let root = PathBuf::from(data_directory.trim());
     let slug = instance_slug.clone();
     let _io_guard = state.mods_io_lock().lock().await;
     tokio::task::spawn_blocking(move || {
@@ -1552,6 +1612,8 @@ pub async fn launch_instance(
     mods_url: Option<String>,
     auth_guard: Option<AuthGuardConfig>,
 ) -> Result<u32, String> {
+    options.path = validate_game_root_path(&options.path)?;
+
     // Always protect `<instance_dir>/launcher_config` from bundle cleaner deletion
     if !options
         .ignored

@@ -37,10 +37,29 @@ export function getLauncherMeta() {
     return cachedMetaPromise;
 }
 
+export function sanitizeDataDirectoryName(dataDirectoryName) {
+    const raw = String(dataDirectoryName ?? '').trim();
+    if (
+        !raw ||
+        raw.includes('\0') ||
+        raw.includes('/') ||
+        raw.includes('\\') ||
+        raw.includes(':') ||
+        raw === '.' ||
+        raw === '..' ||
+        raw.includes('..')
+    ) {
+        return 'minecraft';
+    }
+    const stripped = raw.replace(/^\.+/, '');
+    if (!stripped || stripped === '.' || stripped === '..' || stripped.includes('..')) {
+        return 'minecraft';
+    }
+    return stripped;
+}
+
 export function resolveGameRoot(meta, dataDirectoryName) {
-    const cleanName = String(dataDirectoryName || 'minecraft')
-        .replace(/^\.+/, '')
-        .replace(/^[/\\]+|[/\\]+$/g, '');
+    const cleanName = sanitizeDataDirectoryName(dataDirectoryName);
     if (!meta || !meta.data_root) {
         return `.${cleanName}`;
     }

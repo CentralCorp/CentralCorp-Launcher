@@ -749,9 +749,10 @@ class Home {
         const rawSettings = this.meta?.settings_url || '';
         const base = rawSettings.endsWith('/') ? rawSettings : `${rawSettings}/`;
         if (slug && slug !== 'default') {
+            const safeSlug = encodeURIComponent(String(slug));
             return this.meta?.env === 'azuriom'
-                ? `${base}api/centralcorp/instances/${slug}/files`
-                : `${base}utils/instances/${slug}/files`;
+                ? `${base}api/centralcorp/instances/${safeSlug}/files`
+                : `${base}utils/instances/${safeSlug}/files`;
         }
         return this.meta?.env === 'azuriom' ? `${base}api/centralcorp/files` : `${base}data/`;
     }
@@ -760,9 +761,10 @@ class Home {
         const rawSettings = this.meta?.settings_url || '';
         const base = rawSettings.endsWith('/') ? rawSettings : `${rawSettings}/`;
         if (slug && slug !== 'default') {
+            const safeSlug = encodeURIComponent(String(slug));
             return this.meta?.env === 'azuriom'
-                ? `${base}api/centralcorp/instances/${slug}/mods`
-                : `${base}utils/instances/${slug}/mods`;
+                ? `${base}api/centralcorp/instances/${safeSlug}/mods`
+                : `${base}utils/instances/${safeSlug}/mods`;
         }
         return this.meta?.env === 'azuriom' ? `${base}api/centralcorp/mods` : `${base}utils/mods`;
     }
