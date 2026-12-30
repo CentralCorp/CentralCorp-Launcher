@@ -4,7 +4,7 @@
     "productName": "Conflictura Launcher",
     "version": "5.0.0-preview.27",
     "description": "Conflictura modded server launcher",
-    "author": "Riptiaz/Boulldogo/Vexato/Luuxis",
+    "author": "CentralCorp",
     "env": "panel",
     "settings": "http://129.151.242.18:25573",
     "user": "",
