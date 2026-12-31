@@ -1,5 +1,4 @@
 Required Notice: Copyright CentralCorp (https://github.com/CentralCorp)
-Required Notice: Original authors attribution: Riptiaz / Boulldogo / Vexato / Luuxis
 
 ---
 
